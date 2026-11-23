@@ -26,6 +26,8 @@ namespace FinalApproach.Story.Editor
         private const string ChoicePrefabPath = Root + "/Prefabs/UI/DialogueChoiceButton.prefab";
         private const string MainMenuScenePath = Root + "/Scenes/MainMenu.unity";
         private const string HomeScenePath = Root + "/Scenes/Story_Home.unity";
+        private const string TrainingPrepScenePath = Root + "/Scenes/Story_TrainingPreparation.unity";
+        private const string TrainingStadiumScenePath = Root + "/Scenes/Story_TrainingStadium.unity";
 
         [MenuItem("Final Approach/Assignment 03/Build Story Foundation")]
         public static void BuildFoundation()
@@ -35,6 +37,7 @@ namespace FinalApproach.Story.Editor
             CreateStoryRuntimePrefab(choicePrefab);
             CreateMainMenuScene();
             CreateHomeChapter();
+            CreateTrainingChapters();
             PrependStoryScenesToBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -48,10 +51,13 @@ namespace FinalApproach.Story.Editor
             RequireAsset<GameObject>(ChoicePrefabPath);
             RequireAsset<SceneAsset>(MainMenuScenePath);
             RequireAsset<SceneAsset>(HomeScenePath);
+            RequireAsset<SceneAsset>(TrainingPrepScenePath);
+            RequireAsset<SceneAsset>(TrainingStadiumScenePath);
 
             string[] buildPaths = EditorBuildSettings.scenes.Select(item => item.path).ToArray();
-            if (buildPaths.Length < 2 || buildPaths[0] != MainMenuScenePath || buildPaths[1] != HomeScenePath)
-                throw new System.InvalidOperationException("Main Menu and Story Home are not first in Build Settings.");
+            if (buildPaths.Length < 4 || buildPaths[0] != MainMenuScenePath || buildPaths[1] != HomeScenePath ||
+                buildPaths[2] != TrainingPrepScenePath || buildPaths[3] != TrainingStadiumScenePath)
+                throw new System.InvalidOperationException("Narrative scenes are not ordered first in Build Settings.");
 
             Scene menu = EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
             RequireSceneObject(menu, "Main Camera");
@@ -70,6 +76,21 @@ namespace FinalApproach.Story.Editor
             if (Object.FindAnyObjectByType<CinemachineCamera>() == null)
                 throw new System.InvalidOperationException("Story Home is missing its Cinemachine camera.");
             ValidateMissingScripts(home);
+
+            Scene preparation = EditorSceneManager.OpenScene(TrainingPrepScenePath, OpenSceneMode.Single);
+            if (Object.FindAnyObjectByType<StadiumEntrance>() == null)
+                throw new System.InvalidOperationException("Story Training Preparation is missing its stadium entrance.");
+            if (Object.FindAnyObjectByType<StorySceneEntry>() == null)
+                throw new System.InvalidOperationException("Story Training Preparation is missing narrative setup.");
+            ValidateMissingScripts(preparation);
+
+            Scene stadium = EditorSceneManager.OpenScene(TrainingStadiumScenePath, OpenSceneMode.Single);
+            if (Object.FindAnyObjectByType<ThrowController>() == null ||
+                Object.FindAnyObjectByType<CompetitionStoryAdapter>() == null)
+                throw new System.InvalidOperationException("Story Training Stadium is missing its throw-story adapter.");
+            if (Object.FindObjectsByType<StoryConditionalDialogue>().Length < 2)
+                throw new System.InvalidOperationException("Story Training Stadium is missing performance story beats.");
+            ValidateMissingScripts(stadium);
 
             Debug.Log("Assignment 03 story foundation validation passed.");
         }
@@ -416,7 +437,7 @@ namespace FinalApproach.Story.Editor
             SetStringArray(doorTrigger, "requiredFlags", new[] { "chapter1_complete" });
             SetString(doorTrigger, "flagToSet", "chapter2_started");
             StorySceneTransition transition = exitDoor.AddComponent<StorySceneTransition>();
-            SetString(transition, "destinationScene", "AthletePreparation");
+            SetString(transition, "destinationScene", "Story_TrainingPreparation");
             SetStringArray(transition, "requiredFlags", new[] { "chapter1_complete" });
             StoryInteractable doorInteraction = exitDoor.AddComponent<StoryInteractable>();
             Configure(doorInteraction, new Dictionary<string, Object>
@@ -428,6 +449,136 @@ namespace FinalApproach.Story.Editor
             UnityEventTools.AddPersistentListener(doorInteraction.OnInteracted, transition.TryLoadDestination);
 
             EditorSceneManager.SaveScene(scene, HomeScenePath);
+        }
+
+        private static void CreateTrainingChapters()
+        {
+            DialogueData prepOpening = CreateDialogue(
+                Root + "/Dialogue/Training_PreparationOpening.asset",
+                "training_prep_intro_complete",
+                new DialogueLine { speaker = "Mother", text = "The stadium feels far away when you stand here, but every champion starts with one ordinary morning." },
+                new DialogueLine { speaker = "Athlete", text = "Stay where I can see you when I throw." });
+            DialogueData prepMotherDialogue = CreateDialogue(
+                Root + "/Dialogue/Training_MotherEncouragement.asset",
+                "prep_mother_encouragement",
+                new DialogueLine { speaker = "Mother", text = "Take your time. Rhythm first, then the line, then the release." },
+                new DialogueLine { speaker = "Athlete", text = "You remembered all of it." },
+                new DialogueLine { speaker = "Mother", text = "I remember everything that matters to you." });
+            DialogueData stadiumOpening = CreateDialogue(
+                Root + "/Dialogue/Training_StadiumOpening.asset",
+                "training_stadium_intro_complete",
+                new DialogueLine { speaker = "Coach", text = "Three attempts. I want control before distance." },
+                new DialogueLine { speaker = "Mother", text = "You know the rhythm. Trust it." });
+            DialogueData firstThrow = CreateDialogue(
+                Root + "/Dialogue/Training_FirstThrow.asset",
+                "training_feedback_seen",
+                new DialogueLine { speaker = "Coach", text = "A legal mark. Now use the feedback: speed, angle, and how close you released to the line." });
+            DialogueData targetThrow = CreateDialogue(
+                Root + "/Dialogue/Training_TargetReached.asset",
+                "chapter2_complete",
+                new DialogueLine { speaker = "Coach", text = "That distance qualifies as real progress. Remember how it felt." },
+                new DialogueLine { speaker = "Mother", text = "I told you. One ordinary morning at a time." });
+
+            ObjectiveData completeObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Complete.asset", "training_complete", "Training Complete",
+                "Review the result and speak with your supporters.", "chapter2_complete", null);
+            ObjectiveData targetObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Target.asset", "training_target", "Reach the Training Mark",
+                "Land a legal throw of at least 35 metres.", "story_target_reached", completeObjective);
+            ObjectiveData legalObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Legal.asset", "training_legal", "Build a Legal Throw",
+                "Use your run-up, release before the line, and complete one legal throw.", "story_valid_throw", targetObjective);
+            ObjectiveData preparationObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Prepare.asset", "training_prepare", "Prepare Together",
+                "Check your equipment, speak with your mother, then enter the stadium.",
+                "chapter2_stadium_entered", legalObjective);
+
+            Scene sourcePreparation = EditorSceneManager.OpenScene(
+                "Assets/FinalApproach/Scenes/AthletePreparation.unity", OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(sourcePreparation, TrainingPrepScenePath, true);
+            Scene preparation = EditorSceneManager.OpenScene(TrainingPrepScenePath, OpenSceneMode.Single);
+
+            GameObject prepPlayer = GameObject.FindGameObjectWithTag("Player");
+            if (prepPlayer == null)
+                throw new System.InvalidOperationException("AthletePreparation does not contain a tagged Player.");
+            StadiumEntrance stadiumEntrance = Object.FindAnyObjectByType<StadiumEntrance>();
+            if (stadiumEntrance == null)
+                throw new System.InvalidOperationException("AthletePreparation does not contain StadiumEntrance.");
+            stadiumEntrance.stadiumSceneName = "Story_TrainingStadium";
+            stadiumEntrance.enabled = false;
+
+            GameObject prepFlow = new("TrainingPreparationStoryFlow");
+            StorySceneEntry prepEntry = prepFlow.AddComponent<StorySceneEntry>();
+            Configure(prepEntry, new Dictionary<string, Object>
+            {
+                ["openingDialogue"] = prepOpening,
+                ["startingObjective"] = preparationObjective
+            });
+            SetString(prepEntry, "sceneEnteredFlag", "chapter2_preparation_entered");
+            EnableBehaviourOnFlag entranceGate = prepFlow.AddComponent<EnableBehaviourOnFlag>();
+            Configure(entranceGate, new Dictionary<string, Object> { ["target"] = stadiumEntrance });
+            SetString(entranceGate, "requiredFlag", "prep_mother_encouragement");
+
+            GameObject motherObject = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother_TrainingSupport");
+            motherObject.transform.SetPositionAndRotation(
+                prepPlayer.transform.position + prepPlayer.transform.right * 4f + prepPlayer.transform.forward * 4f,
+                Quaternion.LookRotation(-prepPlayer.transform.forward, Vector3.up));
+            AddDialogueInteraction(motherObject, prepPlayer.transform, "[E] Talk to Mother", prepMotherDialogue,
+                System.Array.Empty<string>(), "mother_training_talk_started");
+            CreateCube("TrainingDreamPoster", prepPlayer.transform.position + new Vector3(3f, 1.5f, 6f),
+                new Vector3(2.2f, 1.2f, 0.08f), GetOrCreateMaterial("Training_Poster", new Color(0.08f, 0.22f, 0.42f)));
+
+            EditorSceneManager.SaveScene(preparation, TrainingPrepScenePath);
+
+            Scene sourceStadium = EditorSceneManager.OpenScene(
+                "Assets/FinalApproach/Scenes/FinalApproach_Stadium.unity", OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(sourceStadium, TrainingStadiumScenePath, true);
+            Scene stadium = EditorSceneManager.OpenScene(TrainingStadiumScenePath, OpenSceneMode.Single);
+
+            ThrowController throwController = Object.FindAnyObjectByType<ThrowController>();
+            PlayerRunController runController = Object.FindAnyObjectByType<PlayerRunController>();
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            if (throwController == null || runController == null || gameManager == null)
+                throw new System.InvalidOperationException("The existing stadium gameplay controllers are incomplete.");
+            gameManager.enabled = false;
+
+            GameObject stadiumFlow = new("TrainingStadiumStoryFlow");
+            StorySceneEntry stadiumEntry = stadiumFlow.AddComponent<StorySceneEntry>();
+            Configure(stadiumEntry, new Dictionary<string, Object>
+            {
+                ["openingDialogue"] = stadiumOpening,
+                ["startingObjective"] = legalObjective
+            });
+            SetString(stadiumEntry, "sceneEnteredFlag", "chapter2_stadium_entered");
+
+            CompetitionStoryAdapter adapter = stadiumFlow.AddComponent<CompetitionStoryAdapter>();
+            Configure(adapter, new Dictionary<string, Object> { ["throwController"] = throwController });
+            SetFloat(adapter, "targetDistance", 35f);
+
+            NarrativeInputGate stadiumInputGate = stadiumFlow.AddComponent<NarrativeInputGate>();
+            SetObjectArray(stadiumInputGate, "gameplayBehaviours", new Object[] { runController, throwController });
+            EnableBehaviourOnFlag gameManagerGate = stadiumFlow.AddComponent<EnableBehaviourOnFlag>();
+            Configure(gameManagerGate, new Dictionary<string, Object> { ["target"] = gameManager });
+            SetString(gameManagerGate, "requiredFlag", "training_stadium_intro_complete");
+
+            StoryConditionalDialogue firstThrowBeat = stadiumFlow.AddComponent<StoryConditionalDialogue>();
+            Configure(firstThrowBeat, new Dictionary<string, Object> { ["dialogue"] = firstThrow });
+            SetStringArray(firstThrowBeat, "requiredFlags", new[] { "story_valid_throw" });
+            SetString(firstThrowBeat, "blockingFlag", "training_feedback_seen");
+
+            StoryConditionalDialogue targetBeat = stadiumFlow.AddComponent<StoryConditionalDialogue>();
+            Configure(targetBeat, new Dictionary<string, Object> { ["dialogue"] = targetThrow });
+            SetStringArray(targetBeat, "requiredFlags", new[] { "story_target_reached", "training_feedback_seen" });
+            SetString(targetBeat, "blockingFlag", "chapter2_complete");
+
+            Transform stadiumPlayer = throwController.transform;
+            GameObject spectatorMother = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother_StadiumSupport");
+            spectatorMother.transform.SetPositionAndRotation(
+                stadiumPlayer.position + new Vector3(5f, 1f, 7f), Quaternion.Euler(0f, 210f, 0f));
+            CreateCube("MotherReservedSeat", spectatorMother.transform.position + Vector3.down * 0.5f,
+                new Vector3(1.2f, 0.8f, 1.2f), GetOrCreateMaterial("Mother_Seat", new Color(0.15f, 0.24f, 0.55f)));
+
+            EditorSceneManager.SaveScene(stadium, TrainingStadiumScenePath);
         }
 
         private static void AddTaskInteraction(GameObject target, Transform player, string prompt, string flag, DialogueData dialogue)
@@ -553,8 +704,11 @@ namespace FinalApproach.Story.Editor
         private static void PrependStoryScenesToBuildSettings()
         {
             List<EditorBuildSettingsScene> scenes = EditorBuildSettings.scenes
-                .Where(scene => scene.path != MainMenuScenePath && scene.path != HomeScenePath)
+                .Where(scene => scene.path != MainMenuScenePath && scene.path != HomeScenePath &&
+                    scene.path != TrainingPrepScenePath && scene.path != TrainingStadiumScenePath)
                 .ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(TrainingStadiumScenePath, true));
+            scenes.Insert(0, new EditorBuildSettingsScene(TrainingPrepScenePath, true));
             scenes.Insert(0, new EditorBuildSettingsScene(HomeScenePath, true));
             scenes.Insert(0, new EditorBuildSettingsScene(MainMenuScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
@@ -648,6 +802,17 @@ namespace FinalApproach.Story.Editor
                 for (int index = 0; index < values.Length; index++)
                     property.GetArrayElementAtIndex(index).stringValue = values[index];
             }
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetFloat(Object target, string propertyName, float value)
+        {
+            SerializedObject serializedObject = new(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property == null)
+                Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+            else
+                property.floatValue = value;
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 

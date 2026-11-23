@@ -11,6 +11,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/FinalApproach/Story/Scenes/Story_Home.unity
     guid: b2b36cce628fff141b37762159800f01
+  - enabled: 1
+    path: Assets/FinalApproach/Story/Scenes/Story_TrainingPreparation.unity
+    guid: ce54b5d90de1e964f91f9948328f6c24
+  - enabled: 1
+    path: Assets/FinalApproach/Story/Scenes/Story_TrainingStadium.unity
+    guid: ab04dd235054cc64aa83f8cc8a12db46
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

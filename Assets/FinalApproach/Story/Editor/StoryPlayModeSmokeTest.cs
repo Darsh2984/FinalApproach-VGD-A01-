@@ -77,9 +77,9 @@ namespace FinalApproach.Story.Editor
             if (!EditorApplication.isPlaying)
                 return;
 
-            if (EditorApplication.timeSinceStartup - startTime > 25d)
+            if (EditorApplication.timeSinceStartup - startTime > 40d)
             {
-                Fail("Timed out after 25 seconds.");
+                Fail("Timed out after 40 seconds.");
                 return;
             }
 
@@ -100,12 +100,14 @@ namespace FinalApproach.Story.Editor
                 return;
             }
 
-            if (stage != 1 || SceneManager.GetActiveScene().name != "Story_Home")
-                return;
+            if (stage == 1)
+            {
+                if (SceneManager.GetActiveScene().name != "Story_Home")
+                    return;
 
-            StoryStateManager state = StoryStateManager.Instance;
-            ObjectiveManager objectives = ObjectiveManager.Instance;
-            DialogueManager dialogue = DialogueManager.Instance;
+                StoryStateManager state = StoryStateManager.Instance;
+                ObjectiveManager objectives = ObjectiveManager.Instance;
+                DialogueManager dialogue = DialogueManager.Instance;
 
             if (state == null || !state.HasFlag("home_entered"))
                 return;
@@ -126,7 +128,83 @@ namespace FinalApproach.Story.Editor
                 return;
             }
 
-            Pass();
+                state.SetFlag("home_dishes_done");
+                state.SetFlag("home_laundry_done");
+                state.SetFlag("home_medicine_done");
+                state.SetFlag("chapter1_complete");
+                SceneManager.LoadSceneAsync("Story_TrainingPreparation");
+                stage = 2;
+                return;
+            }
+
+            if (stage == 2 && SceneManager.GetActiveScene().name == "Story_TrainingPreparation")
+            {
+            StoryStateManager state = StoryStateManager.Instance;
+            StadiumEntrance entrance = Object.FindAnyObjectByType<StadiumEntrance>();
+            if (state == null || entrance == null)
+            {
+                Fail("Training preparation scene did not initialize.");
+                return;
+            }
+            if (entrance.enabled)
+            {
+                Fail("The training stadium entrance unlocked before the mother conversation.");
+                return;
+            }
+
+            state.SetFlag("prep_mother_encouragement");
+            stage = 3;
+            return;
+            }
+
+            if (stage == 3 && SceneManager.GetActiveScene().name == "Story_TrainingPreparation")
+            {
+            StadiumEntrance entrance = Object.FindAnyObjectByType<StadiumEntrance>();
+            if (entrance == null || !entrance.enabled)
+                return;
+
+            SceneManager.LoadSceneAsync("Story_TrainingStadium");
+            stage = 4;
+            return;
+            }
+
+            if (stage == 4 && SceneManager.GetActiveScene().name == "Story_TrainingStadium")
+            {
+            StoryStateManager state = StoryStateManager.Instance;
+            CompetitionStoryAdapter adapter = Object.FindAnyObjectByType<CompetitionStoryAdapter>();
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            if (state == null || adapter == null || gameManager == null)
+            {
+                Fail("Training stadium narrative integration did not initialize.");
+                return;
+            }
+            if (gameManager.enabled)
+            {
+                Fail("GameManager started before the stadium opening dialogue completed.");
+                return;
+            }
+
+            state.SetFlag("training_stadium_intro_complete");
+            adapter.RecordThrow(true, 40f, "PERFECT");
+            if (!state.HasFlag("story_valid_throw") || !state.HasFlag("story_target_reached") ||
+                !state.HasFlag("story_perfect_release"))
+            {
+                Fail("Throw results did not update narrative flags.");
+                return;
+            }
+
+            stage = 5;
+            return;
+            }
+
+            if (stage == 5 && SceneManager.GetActiveScene().name == "Story_TrainingStadium")
+            {
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            if (gameManager == null || !gameManager.enabled)
+                return;
+
+                Pass();
+            }
         }
 
         private static void Pass()

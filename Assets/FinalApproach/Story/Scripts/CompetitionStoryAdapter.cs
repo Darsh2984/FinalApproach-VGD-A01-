@@ -28,6 +28,11 @@ namespace FinalApproach.Story
 
         private void HandleThrowCompleted(bool isValid, float distance, string releaseQuality)
         {
+            RecordThrow(isValid, distance, releaseQuality);
+        }
+
+        public void RecordThrow(bool isValid, float distance, string releaseQuality)
+        {
             StoryStateManager storyState = StoryStateManager.Instance;
             if (storyState == null || !isValid)
                 return;

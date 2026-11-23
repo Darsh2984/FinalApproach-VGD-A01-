@@ -7,7 +7,8 @@ The original Assignment 01/02 scenes and gameplay scripts remain outside this fo
 
 1. `MainMenu`
 2. `Story_Home`
-3. Existing `AthletePreparation` scene after Chapter 1 completion
+3. `Story_TrainingPreparation`
+4. `Story_TrainingStadium`
 
 ## Runtime architecture
 
@@ -35,5 +36,5 @@ Use **Validate Story Foundation** for static scene/reference validation and
 - Complete dishes, laundry and medicine interactions.
 - Confirm the objective changes to Return to Mother.
 - Speak with Mother and confirm Leave for Training appears.
-- Use the front door and confirm `AthletePreparation` loads.
+- Use the front door and confirm `Story_TrainingPreparation` loads.
 - Press I to open and close the story inventory.
