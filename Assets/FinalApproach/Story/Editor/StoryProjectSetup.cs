@@ -1,0 +1,672 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Linq;
+using FinalApproach.Story;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Unity.Cinemachine;
+
+namespace FinalApproach.Story.Editor
+{
+    /// <summary>
+    /// Reproducibly creates the Assignment 03 foundation assets. It only writes inside
+    /// Assets/FinalApproach/Story and prepends the new menu to the existing build list.
+    /// </summary>
+    public static class StoryProjectSetup
+    {
+        private const string Root = "Assets/FinalApproach/Story";
+        private const string RuntimePrefabPath = Root + "/Resources/StoryRuntime.prefab";
+        private const string LegacyRuntimePrefabPath = Root + "/Prefabs/StoryRuntime.prefab";
+        private const string ChoicePrefabPath = Root + "/Prefabs/UI/DialogueChoiceButton.prefab";
+        private const string MainMenuScenePath = Root + "/Scenes/MainMenu.unity";
+        private const string HomeScenePath = Root + "/Scenes/Story_Home.unity";
+
+        [MenuItem("Final Approach/Assignment 03/Build Story Foundation")]
+        public static void BuildFoundation()
+        {
+            EnsureFolders();
+            Button choicePrefab = CreateChoiceButtonPrefab();
+            CreateStoryRuntimePrefab(choicePrefab);
+            CreateMainMenuScene();
+            CreateHomeChapter();
+            PrependStoryScenesToBuildSettings();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("Assignment 03 story foundation created successfully.");
+        }
+
+        [MenuItem("Final Approach/Assignment 03/Validate Story Foundation")]
+        public static void ValidateFoundation()
+        {
+            RequireAsset<GameObject>(RuntimePrefabPath);
+            RequireAsset<GameObject>(ChoicePrefabPath);
+            RequireAsset<SceneAsset>(MainMenuScenePath);
+            RequireAsset<SceneAsset>(HomeScenePath);
+
+            string[] buildPaths = EditorBuildSettings.scenes.Select(item => item.path).ToArray();
+            if (buildPaths.Length < 2 || buildPaths[0] != MainMenuScenePath || buildPaths[1] != HomeScenePath)
+                throw new System.InvalidOperationException("Main Menu and Story Home are not first in Build Settings.");
+
+            Scene menu = EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
+            RequireSceneObject(menu, "Main Camera");
+            RequireSceneObject(menu, "Directional Light");
+            RequireSceneObject(menu, "MainMenuCanvas");
+            RequireSceneObject(menu, "MainMenuController");
+            ValidateMissingScripts(menu);
+
+            Scene home = EditorSceneManager.OpenScene(HomeScenePath, OpenSceneMode.Single);
+            RequireSceneObject(home, "Player");
+            RequireSceneObject(home, "Mother");
+            RequireSceneObject(home, "HomeStoryFlow");
+            RequireSceneObject(home, "FrontDoor");
+            if (Object.FindObjectsByType<StoryInteractable>().Length < 5)
+                throw new System.InvalidOperationException("Story Home must contain five narrative interactions.");
+            if (Object.FindAnyObjectByType<CinemachineCamera>() == null)
+                throw new System.InvalidOperationException("Story Home is missing its Cinemachine camera.");
+            ValidateMissingScripts(home);
+
+            Debug.Log("Assignment 03 story foundation validation passed.");
+        }
+
+        private static void RequireAsset<T>(string path) where T : Object
+        {
+            if (AssetDatabase.LoadAssetAtPath<T>(path) == null)
+                throw new System.IO.FileNotFoundException("Required generated asset is missing.", path);
+        }
+
+        private static GameObject RequireSceneObject(Scene scene, string objectName)
+        {
+            GameObject result = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Select(transform => transform.gameObject)
+                .FirstOrDefault(gameObject => gameObject.name == objectName);
+            if (result == null)
+                throw new System.InvalidOperationException($"Scene '{scene.name}' is missing '{objectName}'.");
+            return result;
+        }
+
+        private static void ValidateMissingScripts(Scene scene)
+        {
+            int missingCount = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Select(transform => transform.gameObject)
+                .Sum(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount);
+            if (missingCount > 0)
+                throw new System.InvalidOperationException($"Scene '{scene.name}' contains {missingCount} missing scripts.");
+        }
+
+        private static void EnsureFolders()
+        {
+            EnsureFolder("Assets/FinalApproach", "Story");
+            EnsureFolder(Root, "Data");
+            EnsureFolder(Root, "Dialogue");
+            EnsureFolder(Root, "Prefabs");
+            EnsureFolder(Root + "/Prefabs", "UI");
+            EnsureFolder(Root, "Resources");
+            EnsureFolder(Root, "Scenes");
+            EnsureFolder(Root, "Timelines");
+            EnsureFolder(Root, "UI");
+            EnsureFolder(Root, "Materials");
+
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(LegacyRuntimePrefabPath) != null &&
+                AssetDatabase.LoadAssetAtPath<GameObject>(RuntimePrefabPath) == null)
+            {
+                string moveError = AssetDatabase.MoveAsset(LegacyRuntimePrefabPath, RuntimePrefabPath);
+                if (!string.IsNullOrEmpty(moveError))
+                    Debug.LogError(moveError);
+            }
+        }
+
+        private static void EnsureFolder(string parent, string child)
+        {
+            string path = parent + "/" + child;
+            if (!AssetDatabase.IsValidFolder(path))
+                AssetDatabase.CreateFolder(parent, child);
+        }
+
+        private static Button CreateChoiceButtonPrefab()
+        {
+            GameObject buttonObject = CreateButtonObject("DialogueChoiceButton", "Choice");
+            RectTransform rect = buttonObject.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(760f, 52f);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(buttonObject, ChoicePrefabPath);
+            Object.DestroyImmediate(buttonObject);
+            return prefab.GetComponent<Button>();
+        }
+
+        private static GameObject CreateStoryRuntimePrefab(Button choicePrefab)
+        {
+            GameObject root = new("StoryRuntime");
+            root.AddComponent<StoryStateManager>();
+            root.AddComponent<StoryInventoryManager>();
+
+            Canvas canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            root.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            root.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920f, 1080f);
+            root.AddComponent<GraphicRaycaster>();
+            root.AddComponent<StoryInventoryUI>();
+
+            DialogueManager dialogueManager = root.AddComponent<DialogueManager>();
+            ObjectiveManager objectiveManager = root.AddComponent<ObjectiveManager>();
+
+            GameObject objectivePanel = CreatePanel("ObjectivePanel", root.transform,
+                new Vector2(0.58f, 0.82f), new Vector2(0.98f, 0.98f), new Color(0.02f, 0.05f, 0.09f, 0.86f));
+            TMP_Text objectiveTitle = CreateText("ObjectiveTitle", objectivePanel.transform, "CURRENT OBJECTIVE", 25f, FontStyles.Bold);
+            SetAnchors(objectiveTitle.rectTransform, new Vector2(0.05f, 0.58f), new Vector2(0.95f, 0.92f));
+            TMP_Text objectiveBody = CreateText("ObjectiveBody", objectivePanel.transform, "", 20f, FontStyles.Normal);
+            SetAnchors(objectiveBody.rectTransform, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.58f));
+
+            GameObject dialoguePanel = CreatePanel("DialoguePanel", root.transform,
+                new Vector2(0.08f, 0.04f), new Vector2(0.92f, 0.34f), new Color(0.015f, 0.025f, 0.05f, 0.94f));
+            TMP_Text speaker = CreateText("SpeakerText", dialoguePanel.transform, "SPEAKER", 28f, FontStyles.Bold);
+            SetAnchors(speaker.rectTransform, new Vector2(0.22f, 0.72f), new Vector2(0.78f, 0.94f));
+            TMP_Text body = CreateText("BodyText", dialoguePanel.transform, "Dialogue", 26f, FontStyles.Normal);
+            SetAnchors(body.rectTransform, new Vector2(0.22f, 0.24f), new Vector2(0.78f, 0.74f));
+            Image portrait = CreateImage("Portrait", dialoguePanel.transform, new Color(0.14f, 0.18f, 0.24f, 1f));
+            SetAnchors(portrait.rectTransform, new Vector2(0.025f, 0.12f), new Vector2(0.19f, 0.88f));
+            GameObject nextObject = CreateButtonObject("NextButton", "NEXT");
+            nextObject.transform.SetParent(dialoguePanel.transform, false);
+            SetAnchors(nextObject.GetComponent<RectTransform>(), new Vector2(0.80f, 0.10f), new Vector2(0.96f, 0.30f));
+            GameObject choicesRoot = new("ChoicesRoot", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            choicesRoot.transform.SetParent(dialoguePanel.transform, false);
+            SetAnchors(choicesRoot.GetComponent<RectTransform>(), new Vector2(0.22f, 0.06f), new Vector2(0.78f, 0.68f));
+            VerticalLayoutGroup layout = choicesRoot.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childForceExpandHeight = false;
+
+            GameObject inventoryPanel = CreatePanel("StoryInventoryPanel", root.transform,
+                new Vector2(0.20f, 0.14f), new Vector2(0.80f, 0.86f), new Color(0.015f, 0.025f, 0.05f, 0.97f));
+            TMP_Text inventoryTitle = CreateText("InventoryTitle", inventoryPanel.transform, "STORY ITEMS", 34f, FontStyles.Bold);
+            SetAnchors(inventoryTitle.rectTransform, new Vector2(0.06f, 0.87f), new Vector2(0.94f, 0.96f));
+            inventoryTitle.alignment = TextAlignmentOptions.Center;
+            TMP_Text inventoryContents = CreateText("InventoryContents", inventoryPanel.transform,
+                "Important story items will appear here.", 24f, FontStyles.Normal);
+            SetAnchors(inventoryContents.rectTransform, new Vector2(0.08f, 0.10f), new Vector2(0.92f, 0.84f));
+
+            GameObject promptPanel = CreatePanel("InteractionPrompt", root.transform,
+                new Vector2(0.36f, 0.08f), new Vector2(0.64f, 0.15f), new Color(0.015f, 0.025f, 0.05f, 0.88f));
+            TMP_Text promptText = CreateText("PromptText", promptPanel.transform, "[E] Interact", 24f, FontStyles.Bold);
+            SetAnchors(promptText.rectTransform, new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f));
+            promptText.alignment = TextAlignmentOptions.Center;
+            StoryInteractionUI interactionUI = root.AddComponent<StoryInteractionUI>();
+
+            Configure(dialogueManager, new Dictionary<string, Object>
+            {
+                ["dialoguePanel"] = dialoguePanel,
+                ["speakerText"] = speaker,
+                ["bodyText"] = body,
+                ["portraitImage"] = portrait,
+                ["nextButton"] = nextObject.GetComponent<Button>(),
+                ["choicesRoot"] = choicesRoot.transform,
+                ["choiceButtonPrefab"] = choicePrefab
+            });
+
+            Configure(objectiveManager, new Dictionary<string, Object>
+            {
+                ["objectivePanel"] = objectivePanel,
+                ["titleText"] = objectiveTitle,
+                ["descriptionText"] = objectiveBody
+            });
+
+            Configure(root.GetComponent<StoryInventoryUI>(), new Dictionary<string, Object>
+            {
+                ["inventoryPanel"] = inventoryPanel,
+                ["contentsText"] = inventoryContents
+            });
+
+            Configure(interactionUI, new Dictionary<string, Object>
+            {
+                ["promptPanel"] = promptPanel,
+                ["promptText"] = promptText
+            });
+
+            dialoguePanel.SetActive(false);
+            inventoryPanel.SetActive(false);
+            promptPanel.SetActive(false);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, RuntimePrefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static void CreateMainMenuScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            GameObject cameraObject = new("Main Camera", typeof(Camera), typeof(AudioListener));
+            cameraObject.tag = "MainCamera";
+            Camera camera = cameraObject.GetComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.015f, 0.025f, 0.055f, 1f);
+
+            GameObject lightObject = new("Directional Light", typeof(Light));
+            lightObject.GetComponent<Light>().type = LightType.Directional;
+            lightObject.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+
+            GameObject eventSystem = new("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+            GameObject menuCanvasObject = new("MainMenuCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas menuCanvas = menuCanvasObject.GetComponent<Canvas>();
+            menuCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = menuCanvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            Image background = CreateImage("Background", menuCanvasObject.transform, new Color(0.015f, 0.025f, 0.055f, 1f));
+            SetAnchors(background.rectTransform, Vector2.zero, Vector2.one);
+
+            TMP_Text title = CreateText("Title", menuCanvasObject.transform, "FINAL APPROACH", 78f, FontStyles.Bold);
+            SetAnchors(title.rectTransform, new Vector2(0.15f, 0.64f), new Vector2(0.85f, 0.82f));
+            title.alignment = TextAlignmentOptions.Center;
+
+            TMP_Text subtitle = CreateText("Subtitle", menuCanvasObject.transform, "FOR HER", 34f, FontStyles.Normal);
+            SetAnchors(subtitle.rectTransform, new Vector2(0.20f, 0.56f), new Vector2(0.80f, 0.66f));
+            subtitle.alignment = TextAlignmentOptions.Center;
+            subtitle.color = new Color(0.78f, 0.66f, 0.35f, 1f);
+
+            GameObject startObject = CreateButtonObject("StartStoryButton", "BEGIN STORY");
+            startObject.transform.SetParent(menuCanvasObject.transform, false);
+            SetAnchors(startObject.GetComponent<RectTransform>(), new Vector2(0.35f, 0.34f), new Vector2(0.65f, 0.43f));
+
+            GameObject quitObject = CreateButtonObject("QuitButton", "QUIT");
+            quitObject.transform.SetParent(menuCanvasObject.transform, false);
+            SetAnchors(quitObject.GetComponent<RectTransform>(), new Vector2(0.35f, 0.22f), new Vector2(0.65f, 0.31f));
+
+            Image fadeImage = CreateImage("Fade", menuCanvasObject.transform, Color.black);
+            SetAnchors(fadeImage.rectTransform, Vector2.zero, Vector2.one);
+            fadeImage.raycastTarget = true;
+            CanvasGroup fadeGroup = fadeImage.gameObject.AddComponent<CanvasGroup>();
+            fadeGroup.alpha = 0f;
+            fadeGroup.blocksRaycasts = false;
+            fadeImage.gameObject.SetActive(false);
+
+            MainMenuController controller = new GameObject("MainMenuController").AddComponent<MainMenuController>();
+            Configure(controller, new Dictionary<string, Object> { ["fadeCanvas"] = fadeGroup });
+            UnityEventTools.AddPersistentListener(startObject.GetComponent<Button>().onClick, controller.StartStory);
+            UnityEventTools.AddPersistentListener(quitObject.GetComponent<Button>().onClick, controller.QuitGame);
+
+            EditorSceneManager.SaveScene(scene, MainMenuScenePath);
+        }
+
+        private static void CreateHomeChapter()
+        {
+            DialogueData openingDialogue = CreateDialogue(
+                Root + "/Dialogue/Home_Opening.asset",
+                "home_intro_complete",
+                new DialogueLine { speaker = "Mother", text = "You are awake early. Thinking about the trials again?" },
+                new DialogueLine { speaker = "Athlete", text = "Every day. One day I want to stand on the world stage." },
+                new DialogueLine { speaker = "Mother", text = "Then we begin here. Help me prepare the house, and we will leave for training together." });
+
+            DialogueData dishesDialogue = CreateDialogue(
+                Root + "/Dialogue/Home_Dishes.asset", null,
+                new DialogueLine { speaker = "Athlete", text = "She never asks for much. I can at least make the morning easier." });
+            DialogueData laundryDialogue = CreateDialogue(
+                Root + "/Dialogue/Home_Laundry.asset", null,
+                new DialogueLine { speaker = "Athlete", text = "My training kit is ready. Mum folded it before I even woke up." });
+            DialogueData medicineDialogue = CreateDialogue(
+                Root + "/Dialogue/Home_Medicine.asset", null,
+                new DialogueLine { speaker = "Athlete", text = "Her medicine is still on the table. She says she is only tired." });
+            DialogueData afterTasksDialogue = CreateDialogue(
+                Root + "/Dialogue/Home_AfterTasks.asset",
+                "chapter1_complete",
+                new DialogueLine { speaker = "Mother", text = "Thank you. You work hard here and at the field. I see all of it." },
+                new DialogueLine { speaker = "Athlete", text = "When I win, I want you in the front row." },
+                new DialogueLine { speaker = "Mother", text = "Win or lose, I will always be your biggest champion." });
+
+            ObjectiveData leaveObjective = CreateObjective(
+                Root + "/Data/Objective_Home_Leave.asset", "home_leave", "Leave for Training",
+                "Meet your mother by the door and leave for the training ground.", "chapter2_started", null);
+            ObjectiveData returnObjective = CreateObjective(
+                Root + "/Data/Objective_Home_Return.asset", "home_return", "Return to Mother",
+                "The house is ready. Speak with your mother before training.", "chapter1_complete", leaveObjective);
+            ObjectiveData tasksObjective = CreateObjective(
+                Root + "/Data/Objective_Home_Tasks.asset", "home_tasks", "Help at Home",
+                "Wash the dishes, collect your training clothes, and bring your mother's medicine.",
+                "home_tasks_complete", returnObjective);
+            ObjectiveData introObjective = CreateObjective(
+                Root + "/Data/Objective_Home_Intro.asset", "home_intro", "A New Morning",
+                "Listen to your mother and prepare for training.", "home_intro_complete", tasksObjective);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Material wallMaterial = GetOrCreateMaterial("Home_Wall", new Color(0.76f, 0.68f, 0.56f));
+            Material floorMaterial = GetOrCreateMaterial("Home_Floor", new Color(0.22f, 0.14f, 0.09f));
+            Material furnitureMaterial = GetOrCreateMaterial("Home_Furniture", new Color(0.27f, 0.12f, 0.07f));
+            Material accentMaterial = GetOrCreateMaterial("Home_Accent", new Color(0.10f, 0.28f, 0.35f));
+            Material clueMaterial = GetOrCreateMaterial("Home_StoryClue", new Color(0.72f, 0.56f, 0.18f));
+
+            CreateCube("Floor", new Vector3(0f, -0.1f, 0f), new Vector3(12f, 0.2f, 10f), floorMaterial);
+            CreateCube("Wall_North", new Vector3(0f, 1.5f, 5f), new Vector3(12f, 3f, 0.2f), wallMaterial);
+            CreateCube("Wall_South", new Vector3(0f, 1.5f, -5f), new Vector3(12f, 3f, 0.2f), wallMaterial);
+            CreateCube("Wall_East", new Vector3(6f, 1.5f, 0f), new Vector3(0.2f, 3f, 10f), wallMaterial);
+            CreateCube("Wall_West", new Vector3(-6f, 1.5f, 0f), new Vector3(0.2f, 3f, 10f), wallMaterial);
+            CreateCube("KitchenCounter", new Vector3(-4.4f, 0.55f, 2.4f), new Vector3(2.4f, 1.1f, 0.8f), furnitureMaterial);
+            CreateCube("DiningTable", new Vector3(-1.2f, 0.45f, 2.2f), new Vector3(2.2f, 0.9f, 1.3f), furnitureMaterial);
+            CreateCube("Sofa", new Vector3(3.3f, 0.45f, 2.8f), new Vector3(2.8f, 0.9f, 1.1f), accentMaterial);
+            CreateCube("PhotoFrame", new Vector3(3.5f, 1.65f, 4.84f), new Vector3(1.0f, 0.8f, 0.08f), clueMaterial);
+            CreateCube("OldTrainingTrophy", new Vector3(4.8f, 1.05f, 4.4f), new Vector3(0.35f, 0.75f, 0.35f), clueMaterial);
+            CreateCube("HospitalLetter_Foreshadowing", new Vector3(-0.7f, 0.93f, 2.1f), new Vector3(0.55f, 0.03f, 0.35f), Color.white, null);
+
+            GameObject sink = CreateCube("DishesAtSink", new Vector3(-4.4f, 1.18f, 2.4f), new Vector3(0.9f, 0.15f, 0.55f), Color.white, null);
+            GameObject laundry = CreateCube("TrainingLaundry", new Vector3(0.8f, 0.35f, -3.4f), new Vector3(0.9f, 0.7f, 0.9f), accentMaterial);
+            GameObject medicine = CreateCube("MotherMedicine", new Vector3(-0.2f, 1.0f, 2.3f), new Vector3(0.18f, 0.35f, 0.18f), Color.white, null);
+
+            GameObject player = InstantiateAsset("Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/PlayerArmature.prefab", "Player");
+            player.transform.SetPositionAndRotation(new Vector3(0f, 0.05f, -3f), Quaternion.identity);
+            player.tag = "Player";
+            GameObject mainCamera = InstantiateAsset("Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/MainCamera.prefab", "Main Camera");
+            GameObject followCamera = InstantiateAsset("Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/PlayerFollowCamera.prefab", "HomeFollowCamera");
+            Transform cameraRoot = FindDeepChild(player.transform, "PlayerCameraRoot") ?? player.transform;
+            CinemachineCamera cinemachineCamera = followCamera.GetComponent<CinemachineCamera>();
+            if (cinemachineCamera != null)
+                cinemachineCamera.Target.TrackingTarget = cameraRoot;
+
+            GameObject mother = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother");
+            mother.transform.SetPositionAndRotation(new Vector3(3.3f, 0.85f, 2.55f), Quaternion.Euler(0f, 190f, 0f));
+
+            GameObject lightObject = new("Warm Directional Light", typeof(Light));
+            Light directional = lightObject.GetComponent<Light>();
+            directional.type = LightType.Directional;
+            directional.color = new Color(1f, 0.82f, 0.63f);
+            directional.intensity = 1.15f;
+            lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            GameObject lampObject = new("Home Lamp", typeof(Light));
+            Light lamp = lampObject.GetComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.range = 9f;
+            lamp.intensity = 850f;
+            lamp.color = new Color(1f, 0.62f, 0.32f);
+            lampObject.transform.position = new Vector3(0f, 2.5f, 1f);
+
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+            GameObject storyFlow = new("HomeStoryFlow");
+            StorySceneEntry sceneEntry = storyFlow.AddComponent<StorySceneEntry>();
+            Configure(sceneEntry, new Dictionary<string, Object>
+            {
+                ["openingDialogue"] = openingDialogue,
+                ["startingObjective"] = introObjective
+            });
+            SetString(sceneEntry, "sceneEnteredFlag", "home_entered");
+
+            StoryFlagGate taskGate = storyFlow.AddComponent<StoryFlagGate>();
+            SetStringArray(taskGate, "requiredFlags", new[] { "home_dishes_done", "home_laundry_done", "home_medicine_done" });
+            SetString(taskGate, "resultFlag", "home_tasks_complete");
+
+            NarrativeInputGate inputGate = storyFlow.AddComponent<NarrativeInputGate>();
+            Behaviour playerController = player.GetComponent("ThirdPersonController") as Behaviour;
+            if (playerController != null)
+                SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { playerController });
+
+            AddTaskInteraction(sink, player.transform, "[E] Wash the dishes", "home_dishes_done", dishesDialogue);
+            AddTaskInteraction(laundry, player.transform, "[E] Collect training clothes", "home_laundry_done", laundryDialogue);
+            AddTaskInteraction(medicine, player.transform, "[E] Bring mother's medicine", "home_medicine_done", medicineDialogue);
+            AddDialogueInteraction(mother, player.transform, "[E] Talk to Mother", afterTasksDialogue,
+                new[] { "home_tasks_complete" }, "mother_conversation_started");
+
+            GameObject exitDoor = CreateCube("FrontDoor", new Vector3(0f, 1.25f, 4.84f), new Vector3(1.4f, 2.5f, 0.16f), accentMaterial);
+            NarrativeTrigger doorTrigger = exitDoor.AddComponent<NarrativeTrigger>();
+            SetStringArray(doorTrigger, "requiredFlags", new[] { "chapter1_complete" });
+            SetString(doorTrigger, "flagToSet", "chapter2_started");
+            StorySceneTransition transition = exitDoor.AddComponent<StorySceneTransition>();
+            SetString(transition, "destinationScene", "AthletePreparation");
+            SetStringArray(transition, "requiredFlags", new[] { "chapter1_complete" });
+            StoryInteractable doorInteraction = exitDoor.AddComponent<StoryInteractable>();
+            Configure(doorInteraction, new Dictionary<string, Object>
+            {
+                ["player"] = player.transform,
+                ["narrativeTrigger"] = doorTrigger
+            });
+            SetString(doorInteraction, "prompt", "[E] Leave for training");
+            UnityEventTools.AddPersistentListener(doorInteraction.OnInteracted, transition.TryLoadDestination);
+
+            EditorSceneManager.SaveScene(scene, HomeScenePath);
+        }
+
+        private static void AddTaskInteraction(GameObject target, Transform player, string prompt, string flag, DialogueData dialogue)
+        {
+            NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
+            SetString(trigger, "flagToSet", flag);
+
+            StoryInteractable interactable = target.AddComponent<StoryInteractable>();
+            Configure(interactable, new Dictionary<string, Object>
+            {
+                ["player"] = player,
+                ["narrativeTrigger"] = trigger
+            });
+            SetString(interactable, "prompt", prompt);
+        }
+
+        private static void AddDialogueInteraction(GameObject target, Transform player, string prompt,
+            DialogueData dialogue, string[] requiredFlags, string flagToSet)
+        {
+            NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
+            SetStringArray(trigger, "requiredFlags", requiredFlags);
+            SetString(trigger, "flagToSet", flagToSet);
+
+            StoryInteractable interactable = target.AddComponent<StoryInteractable>();
+            Configure(interactable, new Dictionary<string, Object>
+            {
+                ["player"] = player,
+                ["narrativeTrigger"] = trigger
+            });
+            SetString(interactable, "prompt", prompt);
+        }
+
+        private static DialogueData CreateDialogue(string path, string completionFlag, params DialogueLine[] lines)
+        {
+            DialogueData asset = AssetDatabase.LoadAssetAtPath<DialogueData>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<DialogueData>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+            asset.lines = lines;
+            asset.choices = System.Array.Empty<DialogueChoice>();
+            asset.flagToSetWhenFinished = completionFlag;
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static ObjectiveData CreateObjective(string path, string id, string title, string description,
+            string completionFlag, ObjectiveData next)
+        {
+            ObjectiveData asset = AssetDatabase.LoadAssetAtPath<ObjectiveData>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<ObjectiveData>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+            asset.objectiveId = id;
+            asset.title = title;
+            asset.description = description;
+            asset.completionFlag = completionFlag;
+            asset.nextObjective = next;
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static Material GetOrCreateMaterial(string name, Color color)
+        {
+            string path = Root + "/Materials/" + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                material = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.color = color;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static GameObject CreateCube(string name, Vector3 position, Vector3 scale, Material material)
+        {
+            GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.name = name;
+            cube.transform.SetPositionAndRotation(position, Quaternion.identity);
+            cube.transform.localScale = scale;
+            if (material != null)
+                cube.GetComponent<Renderer>().sharedMaterial = material;
+            return cube;
+        }
+
+        private static GameObject CreateCube(string name, Vector3 position, Vector3 scale, Color color, Material ignored)
+        {
+            Material material = GetOrCreateMaterial(name + "_Material", color);
+            return CreateCube(name, position, scale, material);
+        }
+
+        private static GameObject InstantiateAsset(string path, string name)
+        {
+            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null)
+                throw new System.IO.FileNotFoundException("Required Unity asset is missing.", path);
+            GameObject instance = PrefabUtility.InstantiatePrefab(asset) as GameObject;
+            instance.name = name;
+            return instance;
+        }
+
+        private static Transform FindDeepChild(Transform parent, string name)
+        {
+            foreach (Transform child in parent)
+            {
+                if (child.name == name)
+                    return child;
+                Transform result = FindDeepChild(child, name);
+                if (result != null)
+                    return result;
+            }
+            return null;
+        }
+
+        private static void PrependStoryScenesToBuildSettings()
+        {
+            List<EditorBuildSettingsScene> scenes = EditorBuildSettings.scenes
+                .Where(scene => scene.path != MainMenuScenePath && scene.path != HomeScenePath)
+                .ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(HomeScenePath, true));
+            scenes.Insert(0, new EditorBuildSettingsScene(MainMenuScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
+        private static GameObject CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Color color)
+        {
+            Image image = CreateImage(name, parent, color);
+            SetAnchors(image.rectTransform, anchorMin, anchorMax);
+            return image.gameObject;
+        }
+
+        private static Image CreateImage(string name, Transform parent, Color color)
+        {
+            GameObject gameObject = new(name, typeof(RectTransform), typeof(Image));
+            gameObject.transform.SetParent(parent, false);
+            Image image = gameObject.GetComponent<Image>();
+            image.color = color;
+            return image;
+        }
+
+        private static TMP_Text CreateText(string name, Transform parent, string text, float size, FontStyles style)
+        {
+            GameObject gameObject = new(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            gameObject.transform.SetParent(parent, false);
+            TMP_Text label = gameObject.GetComponent<TMP_Text>();
+            label.text = text;
+            label.fontSize = size;
+            label.fontStyle = style;
+            label.color = Color.white;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            return label;
+        }
+
+        private static GameObject CreateButtonObject(string name, string label)
+        {
+            GameObject buttonObject = new(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            Image image = buttonObject.GetComponent<Image>();
+            image.color = new Color(0.08f, 0.18f, 0.28f, 0.96f);
+
+            TMP_Text text = CreateText("Label", buttonObject.transform, label, 26f, FontStyles.Bold);
+            SetAnchors(text.rectTransform, Vector2.zero, Vector2.one);
+            text.alignment = TextAlignmentOptions.Center;
+            return buttonObject;
+        }
+
+        private static void SetAnchors(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private static void Configure(Object target, Dictionary<string, Object> references)
+        {
+            SerializedObject serializedObject = new(target);
+            foreach ((string propertyName, Object value) in references)
+            {
+                SerializedProperty property = serializedObject.FindProperty(propertyName);
+                if (property == null)
+                    Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+                else
+                    property.objectReferenceValue = value;
+            }
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetString(Object target, string propertyName, string value)
+        {
+            SerializedObject serializedObject = new(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property == null)
+                Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+            else
+                property.stringValue = value;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetStringArray(Object target, string propertyName, string[] values)
+        {
+            SerializedObject serializedObject = new(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property == null)
+            {
+                Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+            }
+            else
+            {
+                property.arraySize = values.Length;
+                for (int index = 0; index < values.Length; index++)
+                    property.GetArrayElementAtIndex(index).stringValue = values[index];
+            }
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetObjectArray(Object target, string propertyName, Object[] values)
+        {
+            SerializedObject serializedObject = new(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property == null)
+            {
+                Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+            }
+            else
+            {
+                property.arraySize = values.Length;
+                for (int index = 0; index < values.Length; index++)
+                    property.GetArrayElementAtIndex(index).objectReferenceValue = values[index];
+            }
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}
+#endif

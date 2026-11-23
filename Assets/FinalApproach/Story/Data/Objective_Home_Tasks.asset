@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 288ab9dcd6aa0b64b879e3293b5c909a, type: 3}
+  m_Name: Objective_Home_Tasks
+  m_EditorClassIdentifier: Assembly-CSharp::FinalApproach.Story.ObjectiveData
+  objectiveId: home_tasks
+  title: Help at Home
+  description: Wash the dishes, collect your training clothes, and bring your mother's medicine.
+  completionFlag: home_tasks_complete
+  nextObjective: {fileID: 11400000, guid: 3e9c91b5ecd323943af2d84f7e155144, type: 2}
