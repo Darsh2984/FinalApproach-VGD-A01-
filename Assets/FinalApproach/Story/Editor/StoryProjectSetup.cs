@@ -21,6 +21,7 @@ namespace FinalApproach.Story.Editor
     public static class StoryProjectSetup
     {
         private const string Root = "Assets/FinalApproach/Story";
+        private const string PolyHavenModels = Root + "/External/PolyHaven/Models";
         private const string RuntimePrefabPath = Root + "/Resources/StoryRuntime.prefab";
         private const string LegacyRuntimePrefabPath = Root + "/Prefabs/StoryRuntime.prefab";
         private const string ChoicePrefabPath = Root + "/Prefabs/UI/DialogueChoiceButton.prefab";
@@ -368,15 +369,20 @@ namespace FinalApproach.Story.Editor
             CreateCube("Wall_South", new Vector3(0f, 1.5f, -5f), new Vector3(12f, 3f, 0.2f), wallMaterial);
             CreateCube("Wall_East", new Vector3(6f, 1.5f, 0f), new Vector3(0.2f, 3f, 10f), wallMaterial);
             CreateCube("Wall_West", new Vector3(-6f, 1.5f, 0f), new Vector3(0.2f, 3f, 10f), wallMaterial);
-            CreateCube("KitchenCounter", new Vector3(-4.4f, 0.55f, 2.4f), new Vector3(2.4f, 1.1f, 0.8f), furnitureMaterial);
-            CreateCube("DiningTable", new Vector3(-1.2f, 0.45f, 2.2f), new Vector3(2.2f, 0.9f, 1.3f), furnitureMaterial);
-            CreateCube("Sofa", new Vector3(3.3f, 0.45f, 2.8f), new Vector3(2.8f, 0.9f, 1.1f), accentMaterial);
-            CreateCube("PhotoFrame", new Vector3(3.5f, 1.65f, 4.84f), new Vector3(1.0f, 0.8f, 0.08f), clueMaterial);
+            CreateFittedAsset(PolyHavenModels + "/modern_wooden_cabinet/modern_wooden_cabinet_1k.fbx",
+                "KitchenCabinet", new Vector3(-4.4f, 0f, 2.4f), new Vector3(2.4f, 1.15f, 0.8f), Quaternion.Euler(0f, 180f, 0f));
+            CreateFittedAsset(PolyHavenModels + "/dining_table/dining_table_1k.fbx",
+                "DiningTable", new Vector3(-1.2f, 0f, 2.2f), new Vector3(2.2f, 0.9f, 1.3f), Quaternion.identity);
+            CreateFittedAsset(PolyHavenModels + "/sofa_02/sofa_02_1k.fbx",
+                "Sofa", new Vector3(3.3f, 0f, 2.8f), new Vector3(2.8f, 1.05f, 1.2f), Quaternion.Euler(0f, 180f, 0f));
+            CreateFittedAsset(PolyHavenModels + "/standing_picture_frame_01/standing_picture_frame_01_1k.fbx",
+                "PhotoFrame", new Vector3(3.5f, 0.95f, 4.62f), new Vector3(0.8f, 0.7f, 0.18f), Quaternion.Euler(0f, 180f, 0f));
             CreateCube("OldTrainingTrophy", new Vector3(4.8f, 1.05f, 4.4f), new Vector3(0.35f, 0.75f, 0.35f), clueMaterial);
             CreateCube("HospitalLetter_Foreshadowing", new Vector3(-0.7f, 0.93f, 2.1f), new Vector3(0.55f, 0.03f, 0.35f), Color.white, null);
 
             GameObject sink = CreateCube("DishesAtSink", new Vector3(-4.4f, 1.18f, 2.4f), new Vector3(0.9f, 0.15f, 0.55f), Color.white, null);
-            GameObject laundry = CreateCube("TrainingLaundry", new Vector3(0.8f, 0.35f, -3.4f), new Vector3(0.9f, 0.7f, 0.9f), accentMaterial);
+            GameObject laundry = CreateFittedAsset(PolyHavenModels + "/wicker_basket_02/wicker_basket_02_1k.fbx",
+                "TrainingLaundry", new Vector3(0.8f, 0f, -3.4f), new Vector3(0.9f, 0.75f, 0.9f), Quaternion.identity);
             GameObject medicine = CreateCube("MotherMedicine", new Vector3(-0.2f, 1.0f, 2.3f), new Vector3(0.18f, 0.35f, 0.18f), Color.white, null);
 
             GameObject player = InstantiateAsset("Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/PlayerArmature.prefab", "Player");
@@ -490,7 +496,7 @@ namespace FinalApproach.Story.Editor
                 "Use your run-up, release before the line, and complete one legal throw.", "story_valid_throw", targetObjective);
             ObjectiveData preparationObjective = CreateObjective(
                 Root + "/Data/Objective_Training_Prepare.asset", "training_prepare", "Prepare Together",
-                "Check your equipment, speak with your mother, then enter the stadium.",
+                "Listen to the preparation dialogue, check your equipment, then enter the stadium. Speaking with your mother is optional.",
                 "chapter2_stadium_entered", legalObjective);
 
             Scene sourcePreparation = EditorSceneManager.OpenScene(
@@ -517,7 +523,7 @@ namespace FinalApproach.Story.Editor
             SetString(prepEntry, "sceneEnteredFlag", "chapter2_preparation_entered");
             EnableBehaviourOnFlag entranceGate = prepFlow.AddComponent<EnableBehaviourOnFlag>();
             Configure(entranceGate, new Dictionary<string, Object> { ["target"] = stadiumEntrance });
-            SetString(entranceGate, "requiredFlag", "prep_mother_encouragement");
+            SetString(entranceGate, "requiredFlag", "training_prep_intro_complete");
 
             GameObject motherObject = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother_TrainingSupport");
             motherObject.transform.SetPositionAndRotation(
@@ -685,6 +691,36 @@ namespace FinalApproach.Story.Editor
                 throw new System.IO.FileNotFoundException("Required Unity asset is missing.", path);
             GameObject instance = PrefabUtility.InstantiatePrefab(asset) as GameObject;
             instance.name = name;
+            return instance;
+        }
+
+        private static GameObject CreateFittedAsset(string path, string name, Vector3 floorPosition,
+            Vector3 targetSize, Quaternion rotation)
+        {
+            GameObject instance = InstantiateAsset(path, name);
+            instance.transform.SetPositionAndRotation(Vector3.zero, rotation);
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+                return instance;
+
+            Bounds bounds = renderers[0].bounds;
+            for (int index = 1; index < renderers.Length; index++)
+                bounds.Encapsulate(renderers[index].bounds);
+
+            Vector3 size = bounds.size;
+            float uniformScale = Mathf.Min(
+                targetSize.x / Mathf.Max(size.x, 0.001f),
+                targetSize.y / Mathf.Max(size.y, 0.001f),
+                targetSize.z / Mathf.Max(size.z, 0.001f));
+            instance.transform.localScale *= uniformScale;
+
+            bounds = renderers[0].bounds;
+            for (int index = 1; index < renderers.Length; index++)
+                bounds.Encapsulate(renderers[index].bounds);
+            Vector3 offsetToFloor = new(floorPosition.x - bounds.center.x, floorPosition.y - bounds.min.y,
+                floorPosition.z - bounds.center.z);
+            instance.transform.position += offsetToFloor;
             return instance;
         }
 

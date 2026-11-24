@@ -148,11 +148,11 @@ namespace FinalApproach.Story.Editor
             }
             if (entrance.enabled)
             {
-                Fail("The training stadium entrance unlocked before the mother conversation.");
+                Fail("The training stadium entrance unlocked before the preparation dialogue.");
                 return;
             }
 
-            state.SetFlag("prep_mother_encouragement");
+            state.SetFlag("training_prep_intro_complete");
             stage = 3;
             return;
             }
