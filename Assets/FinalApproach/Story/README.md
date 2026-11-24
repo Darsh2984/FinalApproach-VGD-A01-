@@ -27,7 +27,12 @@ Use **Final Approach > Assignment 03 > Build Story Foundation** to rebuild the g
 prefabs, menu, home scene, dialogue assets and objective assets.
 
 Use **Validate Story Foundation** for static scene/reference validation and
-**Run Story Play Mode Smoke Test** for the automated Main Menu to Story Home test.
+**Run Story Play Mode Smoke Test** for the automated Main Menu to Home to Training Preparation
+to Training Stadium test.
+
+The home scene uses bundled 1K CC0 Poly Haven furniture. See `External/PolyHaven/README.md`
+for provenance. The current sitting-person model remains a temporary mother placeholder until the
+realistic licensed character described in `REALISTIC_CHARACTER_IMPORT.md` is imported.
 
 ## Manual test checklist
 
@@ -37,4 +42,7 @@ Use **Validate Story Foundation** for static scene/reference validation and
 - Confirm the objective changes to Return to Mother.
 - Speak with Mother and confirm Leave for Training appears.
 - Use the front door and confirm `Story_TrainingPreparation` loads.
+- Finish the preparation opening dialogue; the stadium entrance then becomes usable. The extra
+  conversation with Mother is optional and no longer blocks progression.
+- Use the stadium entrance and confirm `Story_TrainingStadium` loads.
 - Press I to open and close the story inventory.

@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FinalApproach.Story.ObjectiveData
   objectiveId: training_prepare
   title: Prepare Together
-  description: Check your equipment, speak with your mother, then enter the stadium.
+  description: Listen to the preparation dialogue, check your equipment, then enter the stadium. Speaking with your mother is optional.
   completionFlag: chapter2_stadium_entered
   nextObjective: {fileID: 11400000, guid: 56eab928696e36c4db765cfb92301af4, type: 2}
