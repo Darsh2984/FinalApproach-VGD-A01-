@@ -351,7 +351,7 @@ namespace FinalApproach.Story.Editor
                 "The house is ready. Speak with your mother before training.", "chapter1_complete", leaveObjective);
             ObjectiveData tasksObjective = CreateObjective(
                 Root + "/Data/Objective_Home_Tasks.asset", "home_tasks", "Help at Home",
-                "Wash the dishes, collect your training clothes, and bring your mother's medicine.",
+                "Follow the gold markers: wash the dishes, collect your training clothes, and bring your mother's medicine.",
                 "home_tasks_complete", returnObjective);
             ObjectiveData introObjective = CreateObjective(
                 Root + "/Data/Objective_Home_Intro.asset", "home_intro", "A New Morning",
@@ -432,11 +432,12 @@ namespace FinalApproach.Story.Editor
             if (playerController != null)
                 SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { playerController });
 
-            AddTaskInteraction(sink, player.transform, "[E] Wash the dishes", "home_dishes_done", dishesDialogue);
-            AddTaskInteraction(laundry, player.transform, "[E] Collect training clothes", "home_laundry_done", laundryDialogue);
-            AddTaskInteraction(medicine, player.transform, "[E] Bring mother's medicine", "home_medicine_done", medicineDialogue);
+            AddTaskInteraction(sink, player.transform, "[E] Wash the dishes", "Wash Dishes", "home_dishes_done", dishesDialogue, 1.1f);
+            AddTaskInteraction(laundry, player.transform, "[E] Collect training clothes", "Collect Training Clothes", "home_laundry_done", laundryDialogue, 1.5f);
+            AddTaskInteraction(medicine, player.transform, "[E] Bring mother's medicine", "Take Mother's Medicine", "home_medicine_done", medicineDialogue, 1.1f);
             AddDialogueInteraction(mother, player.transform, "[E] Talk to Mother", afterTasksDialogue,
                 new[] { "home_tasks_complete" }, "mother_conversation_started");
+            AddWorldMarker(mother, "Talk to Mother", new[] { "home_tasks_complete" }, "chapter1_complete", 2.2f, false);
 
             GameObject exitDoor = CreateCube("FrontDoor", new Vector3(0f, 1.25f, 4.84f), new Vector3(1.4f, 2.5f, 0.16f), accentMaterial);
             NarrativeTrigger doorTrigger = exitDoor.AddComponent<NarrativeTrigger>();
@@ -453,6 +454,7 @@ namespace FinalApproach.Story.Editor
             });
             SetString(doorInteraction, "prompt", "[E] Leave for training");
             UnityEventTools.AddPersistentListener(doorInteraction.OnInteracted, transition.TryLoadDestination);
+            AddWorldMarker(exitDoor, "Leave for Training", new[] { "chapter1_complete" }, "chapter2_started", 2.8f, false);
 
             EditorSceneManager.SaveScene(scene, HomeScenePath);
         }
@@ -531,6 +533,10 @@ namespace FinalApproach.Story.Editor
                 Quaternion.LookRotation(-prepPlayer.transform.forward, Vector3.up));
             AddDialogueInteraction(motherObject, prepPlayer.transform, "[E] Talk to Mother", prepMotherDialogue,
                 System.Array.Empty<string>(), "mother_training_talk_started");
+            AddWorldMarker(motherObject, "Talk to Mother", new[] { "training_prep_intro_complete" },
+                "prep_mother_encouragement", 2.2f, true);
+            AddWorldMarker(stadiumEntrance.gameObject, "Enter the Stadium", new[] { "training_prep_intro_complete" },
+                "chapter2_stadium_entered", 3f, false);
             CreateCube("TrainingDreamPoster", prepPlayer.transform.position + new Vector3(3f, 1.5f, 6f),
                 new Vector3(2.2f, 1.2f, 0.08f), GetOrCreateMaterial("Training_Poster", new Color(0.08f, 0.22f, 0.42f)));
 
@@ -587,7 +593,8 @@ namespace FinalApproach.Story.Editor
             EditorSceneManager.SaveScene(stadium, TrainingStadiumScenePath);
         }
 
-        private static void AddTaskInteraction(GameObject target, Transform player, string prompt, string flag, DialogueData dialogue)
+        private static void AddTaskInteraction(GameObject target, Transform player, string prompt, string markerLabel,
+            string flag, DialogueData dialogue, float markerHeight)
         {
             NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
             Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
@@ -600,6 +607,18 @@ namespace FinalApproach.Story.Editor
                 ["narrativeTrigger"] = trigger
             });
             SetString(interactable, "prompt", prompt);
+            AddWorldMarker(target, markerLabel, new[] { "home_intro_complete" }, flag, markerHeight, false);
+        }
+
+        private static void AddWorldMarker(GameObject target, string label, string[] requiredFlags,
+            string completionFlag, float height, bool optional)
+        {
+            StoryWorldMarker marker = target.AddComponent<StoryWorldMarker>();
+            SetString(marker, "label", label);
+            SetStringArray(marker, "requiredFlags", requiredFlags);
+            SetString(marker, "completionFlag", completionFlag);
+            SetFloat(marker, "markerHeight", height);
+            SetBool(marker, "optional", optional);
         }
 
         private static void AddDialogueInteraction(GameObject target, Transform player, string prompt,
@@ -849,6 +868,17 @@ namespace FinalApproach.Story.Editor
                 Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
             else
                 property.floatValue = value;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetBool(Object target, string propertyName, bool value)
+        {
+            SerializedObject serializedObject = new(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property == null)
+                Debug.LogError($"Missing serialized property '{propertyName}' on {target.name}.");
+            else
+                property.boolValue = value;
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 

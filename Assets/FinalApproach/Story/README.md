@@ -46,3 +46,9 @@ realistic licensed character described in `REALISTIC_CHARACTER_IMPORT.md` is imp
   conversation with Mother is optional and no longer blocks progression.
 - Use the stadium entrance and confirm `Story_TrainingStadium` loads.
 - Press I to open and close the story inventory.
+
+## Wayfinding
+
+Required interactions use gold world-space objective cards. Each card names the target and reminds
+the player to approach and press `E`. A card appears only when its story step is available and
+disappears when completed. Optional conversations are explicitly labelled `OPTIONAL`.
