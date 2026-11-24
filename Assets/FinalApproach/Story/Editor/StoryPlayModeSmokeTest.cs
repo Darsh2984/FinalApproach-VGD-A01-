@@ -55,7 +55,7 @@ namespace FinalApproach.Story.Editor
                 SessionState.EraseString(ResultKey);
 
                 if (passed)
-                    Debug.Log("Assignment 03 Play Mode smoke test passed: MainMenu -> Story_Home -> dialogue/objective/state.");
+                    Debug.Log("Assignment 03 Play Mode smoke test passed: MainMenu -> Home markers -> Preparation markers -> Stadium -> throw state.");
                 else
                     Debug.LogError("Assignment 03 Play Mode smoke test failed: " + result);
 
@@ -127,6 +127,12 @@ namespace FinalApproach.Story.Editor
                 Fail("The opening mother dialogue did not activate.");
                 return;
             }
+            if (!HasMarker("DishesAtSink") || !HasMarker("TrainingLaundry") || !HasMarker("MotherMedicine") ||
+                !HasMarker("Mother") || !HasMarker("FrontDoor"))
+            {
+                Fail("The home scene is missing required world-space objective markers.");
+                return;
+            }
 
                 state.SetFlag("home_dishes_done");
                 state.SetFlag("home_laundry_done");
@@ -149,6 +155,12 @@ namespace FinalApproach.Story.Editor
             if (entrance.enabled)
             {
                 Fail("The training stadium entrance unlocked before the preparation dialogue.");
+                return;
+            }
+            if (!HasMarker("Mother_TrainingSupport") || Object.FindAnyObjectByType<StadiumEntrance>()
+                    .GetComponent<StoryWorldMarker>() == null)
+            {
+                Fail("The preparation scene is missing the mother or stadium waypoint marker.");
                 return;
             }
 
@@ -212,6 +224,12 @@ namespace FinalApproach.Story.Editor
             EditorApplication.update -= Tick;
             SessionState.SetString(ResultKey, "PASS");
             EditorApplication.ExitPlaymode();
+        }
+
+        private static bool HasMarker(string objectName)
+        {
+            GameObject target = GameObject.Find(objectName);
+            return target != null && target.GetComponent<StoryWorldMarker>() != null;
         }
 
         private static void Fail(string reason)

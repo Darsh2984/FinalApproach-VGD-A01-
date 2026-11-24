@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FinalApproach.Story.ObjectiveData
   objectiveId: home_tasks
   title: Help at Home
-  description: Wash the dishes, collect your training clothes, and bring your mother's medicine.
+  description: 'Follow the gold markers: wash the dishes, collect your training clothes, and bring your mother''s medicine.'
   completionFlag: home_tasks_complete
   nextObjective: {fileID: 11400000, guid: 3e9c91b5ecd323943af2d84f7e155144, type: 2}

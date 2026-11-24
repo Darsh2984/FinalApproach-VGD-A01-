@@ -12,7 +12,7 @@ namespace FinalApproach.Story
         [SerializeField] private Transform player;
         [SerializeField] private NarrativeTrigger narrativeTrigger;
         [SerializeField] private string prompt = "[E] Interact";
-        [SerializeField, Min(0.1f)] private float interactionDistance = 2.5f;
+        [SerializeField, Min(0.1f)] private float interactionDistance = 3.5f;
         [SerializeField] private bool disableAfterSuccessfulUse = true;
         [SerializeField] private UnityEvent onInteracted;
 
