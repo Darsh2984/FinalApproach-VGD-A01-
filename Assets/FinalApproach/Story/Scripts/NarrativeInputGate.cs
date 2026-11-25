@@ -18,6 +18,7 @@ namespace FinalApproach.Story
 
             DialogueManager.Instance.OnDialogueStarted += HandleDialogueStarted;
             DialogueManager.Instance.OnDialogueFinished += HandleDialogueFinished;
+            SetGameplayEnabled(!DialogueManager.Instance.IsOpen);
         }
 
         private void OnDestroy()

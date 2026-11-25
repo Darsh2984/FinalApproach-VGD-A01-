@@ -624,6 +624,8 @@ namespace FinalApproach.Story.Editor
             if (throwController == null || runController == null || gameManager == null)
                 throw new System.InvalidOperationException("The existing stadium gameplay controllers are incomplete.");
             gameManager.enabled = false;
+            runController.StopRunning();
+            EditorUtility.SetDirty(runController);
 
             GameObject stadiumFlow = new("TrainingStadiumStoryFlow");
             StorySceneEntry stadiumEntry = stadiumFlow.AddComponent<StorySceneEntry>();
