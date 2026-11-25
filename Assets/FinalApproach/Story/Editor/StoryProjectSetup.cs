@@ -86,6 +86,18 @@ namespace FinalApproach.Story.Editor
                 throw new System.InvalidOperationException("Story Training Preparation is missing its stadium entrance.");
             if (Object.FindAnyObjectByType<StorySceneEntry>() == null)
                 throw new System.InvalidOperationException("Story Training Preparation is missing narrative setup.");
+            RequireSceneObject(preparation, "CompetitionJavelin_Check");
+            GameObject preparationMother = RequireSceneObject(preparation, "Mother_TrainingSupport");
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(RealisticMotherPrefabPath) != null)
+            {
+                string motherSourcePath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preparationMother);
+                if (motherSourcePath != RealisticMotherPrefabPath)
+                {
+                    throw new System.InvalidOperationException(
+                        "Story Training Preparation is stale and still uses the placeholder mother. " +
+                        "Run Final Approach > Assignment 03 > Build Story Foundation again.");
+                }
+            }
             ValidateMissingScripts(preparation);
 
             Scene stadium = EditorSceneManager.OpenScene(TrainingStadiumScenePath, OpenSceneMode.Single);
