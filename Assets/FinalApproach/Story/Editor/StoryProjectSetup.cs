@@ -22,6 +22,8 @@ namespace FinalApproach.Story.Editor
     {
         private const string Root = "Assets/FinalApproach/Story";
         private const string PolyHavenModels = Root + "/External/PolyHaven/Models";
+        private const string RealisticMotherPrefabPath = "Assets/civilian_girl/Prefabs/civilian_girl.prefab";
+        private const string LegacyMotherModelPath = "Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx";
         private const string RuntimePrefabPath = Root + "/Resources/StoryRuntime.prefab";
         private const string LegacyRuntimePrefabPath = Root + "/Prefabs/StoryRuntime.prefab";
         private const string ChoicePrefabPath = Root + "/Prefabs/UI/DialogueChoiceButton.prefab";
@@ -395,8 +397,8 @@ namespace FinalApproach.Story.Editor
             if (cinemachineCamera != null)
                 cinemachineCamera.Target.TrackingTarget = cameraRoot;
 
-            GameObject mother = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother");
-            mother.transform.SetPositionAndRotation(new Vector3(3.3f, 0.85f, 2.55f), Quaternion.Euler(0f, 190f, 0f));
+            GameObject mother = CreateMotherCharacter("Mother", new Vector3(3.1f, 0f, 1.55f),
+                Quaternion.Euler(0f, 205f, 0f));
 
             GameObject lightObject = new("Warm Directional Light", typeof(Light));
             Light directional = lightObject.GetComponent<Light>();
@@ -523,13 +525,27 @@ namespace FinalApproach.Story.Editor
                 ["startingObjective"] = preparationObjective
             });
             SetString(prepEntry, "sceneEnteredFlag", "chapter2_preparation_entered");
-            EnableBehaviourOnFlag entranceGate = prepFlow.AddComponent<EnableBehaviourOnFlag>();
-            Configure(entranceGate, new Dictionary<string, Object> { ["target"] = stadiumEntrance });
-            SetString(entranceGate, "requiredFlag", "training_prep_intro_complete");
+            NarrativeTrigger stadiumDoorTrigger = stadiumEntrance.gameObject.AddComponent<NarrativeTrigger>();
+            SetBool(stadiumDoorTrigger, "activateOnPlayerEnter", false);
+            SetStringArray(stadiumDoorTrigger, "requiredFlags", new[] { "training_prep_intro_complete" });
+            SetString(stadiumDoorTrigger, "flagToSet", "chapter2_stadium_entered");
+            StorySceneTransition stadiumDoorTransition = stadiumEntrance.gameObject.AddComponent<StorySceneTransition>();
+            SetString(stadiumDoorTransition, "destinationScene", "Story_TrainingStadium");
+            SetStringArray(stadiumDoorTransition, "requiredFlags", new[] { "training_prep_intro_complete" });
+            StoryInteractable stadiumDoorInteraction = stadiumEntrance.gameObject.AddComponent<StoryInteractable>();
+            Configure(stadiumDoorInteraction, new Dictionary<string, Object>
+            {
+                ["player"] = prepPlayer.transform,
+                ["narrativeTrigger"] = stadiumDoorTrigger
+            });
+            SetString(stadiumDoorInteraction, "prompt", "[E] Enter Stadium");
+            SetFloat(stadiumDoorInteraction, "interactionDistance", 12f);
+            UnityEventTools.AddPersistentListener(stadiumDoorInteraction.OnInteracted,
+                stadiumDoorTransition.TryLoadDestination);
 
-            GameObject motherObject = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother_TrainingSupport");
-            motherObject.transform.SetPositionAndRotation(
-                prepPlayer.transform.position + prepPlayer.transform.right * 4f + prepPlayer.transform.forward * 4f,
+            Vector3 preparationMotherPosition = prepPlayer.transform.position +
+                prepPlayer.transform.right * 4f + prepPlayer.transform.forward * 4f;
+            GameObject motherObject = CreateMotherCharacter("Mother_TrainingSupport", preparationMotherPosition,
                 Quaternion.LookRotation(-prepPlayer.transform.forward, Vector3.up));
             AddDialogueInteraction(motherObject, prepPlayer.transform, "[E] Talk to Mother", prepMotherDialogue,
                 System.Array.Empty<string>(), "mother_training_talk_started");
@@ -584,9 +600,8 @@ namespace FinalApproach.Story.Editor
             SetString(targetBeat, "blockingFlag", "chapter2_complete");
 
             Transform stadiumPlayer = throwController.transform;
-            GameObject spectatorMother = InstantiateAsset("Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx", "Mother_StadiumSupport");
-            spectatorMother.transform.SetPositionAndRotation(
-                stadiumPlayer.position + new Vector3(5f, 1f, 7f), Quaternion.Euler(0f, 210f, 0f));
+            GameObject spectatorMother = CreateMotherCharacter("Mother_StadiumSupport",
+                stadiumPlayer.position + new Vector3(5f, 0f, 7f), Quaternion.Euler(0f, 210f, 0f));
             CreateCube("MotherReservedSeat", spectatorMother.transform.position + Vector3.down * 0.5f,
                 new Vector3(1.2f, 0.8f, 1.2f), GetOrCreateMaterial("Mother_Seat", new Color(0.15f, 0.24f, 0.55f)));
 
@@ -711,6 +726,19 @@ namespace FinalApproach.Story.Editor
             GameObject instance = PrefabUtility.InstantiatePrefab(asset) as GameObject;
             instance.name = name;
             return instance;
+        }
+
+        private static GameObject CreateMotherCharacter(string name, Vector3 floorPosition, Quaternion rotation)
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(RealisticMotherPrefabPath) != null)
+            {
+                return CreateFittedAsset(RealisticMotherPrefabPath, name, floorPosition,
+                    new Vector3(0.9f, 1.72f, 0.9f), rotation);
+            }
+
+            GameObject fallback = InstantiateAsset(LegacyMotherModelPath, name);
+            fallback.transform.SetPositionAndRotation(floorPosition + Vector3.up * 0.85f, rotation);
+            return fallback;
         }
 
         private static GameObject CreateFittedAsset(string path, string name, Vector3 floorPosition,

@@ -154,7 +154,15 @@ namespace FinalApproach.Story.Editor
             }
             if (entrance.enabled)
             {
-                Fail("The training stadium entrance unlocked before the preparation dialogue.");
+                Fail("The legacy stadium entrance must remain disabled in the story scene.");
+                return;
+            }
+            NarrativeTrigger trigger = entrance.GetComponent<NarrativeTrigger>();
+            StorySceneTransition transition = entrance.GetComponent<StorySceneTransition>();
+            StoryInteractable interactable = entrance.GetComponent<StoryInteractable>();
+            if (trigger == null || transition == null || interactable == null)
+            {
+                Fail("The story stadium entrance interaction chain is incomplete.");
                 return;
             }
             if (!HasMarker("Mother_TrainingSupport") || Object.FindAnyObjectByType<StadiumEntrance>()
@@ -172,10 +180,15 @@ namespace FinalApproach.Story.Editor
             if (stage == 3 && SceneManager.GetActiveScene().name == "Story_TrainingPreparation")
             {
             StadiumEntrance entrance = Object.FindAnyObjectByType<StadiumEntrance>();
-            if (entrance == null || !entrance.enabled)
+            NarrativeTrigger trigger = entrance != null ? entrance.GetComponent<NarrativeTrigger>() : null;
+            StorySceneTransition transition = entrance != null ? entrance.GetComponent<StorySceneTransition>() : null;
+            if (trigger == null || transition == null || !trigger.TryTrigger())
+            {
+                Fail("The story stadium entrance did not unlock after the preparation dialogue.");
                 return;
+            }
 
-            SceneManager.LoadSceneAsync("Story_TrainingStadium");
+            transition.TryLoadDestination();
             stage = 4;
             return;
             }
