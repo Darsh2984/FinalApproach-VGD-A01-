@@ -295,6 +295,8 @@ namespace FinalApproach.Story.Editor
         private static void CreateMainMenuScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientIntensity = 0.55f;
+            RenderSettings.reflectionIntensity = 0.45f;
 
             GameObject cameraObject = new("Main Camera", typeof(Camera), typeof(AudioListener));
             cameraObject.tag = "MainCamera";
@@ -435,13 +437,13 @@ namespace FinalApproach.Story.Editor
             Light directional = lightObject.GetComponent<Light>();
             directional.type = LightType.Directional;
             directional.color = new Color(1f, 0.82f, 0.63f);
-            directional.intensity = 1.15f;
+            directional.intensity = 0.58f;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
             GameObject lampObject = new("Home Lamp", typeof(Light));
             Light lamp = lampObject.GetComponent<Light>();
             lamp.type = LightType.Point;
-            lamp.range = 9f;
-            lamp.intensity = 850f;
+            lamp.range = 6.5f;
+            lamp.intensity = 260f;
             lamp.color = new Color(1f, 0.62f, 0.32f);
             lampObject.transform.position = new Vector3(0f, 2.5f, 1f);
 
@@ -565,11 +567,8 @@ namespace FinalApproach.Story.Editor
             StorySceneEntry prepEntry = prepFlow.AddComponent<StorySceneEntry>();
             prepEntry.ConfigureEntry("chapter2_preparation_entered", prepOpening, preparationObjective);
             EditorUtility.SetDirty(prepEntry);
-            ProximityLight entranceLight = stadiumEntrance.GetComponent<ProximityLight>();
             GameObject stadiumDoorHost = new("StadiumEntrance_StoryInteraction");
-            stadiumDoorHost.transform.position = entranceLight != null && entranceLight.targetLight != null
-                ? entranceLight.targetLight.transform.position
-                : stadiumEntrance.transform.position;
+            stadiumDoorHost.transform.position = stadiumEntrance.transform.position;
             NarrativeTrigger stadiumDoorTrigger = stadiumDoorHost.AddComponent<NarrativeTrigger>();
             SetBool(stadiumDoorTrigger, "activateOnPlayerEnter", false);
             SetStringArray(stadiumDoorTrigger, "requiredFlags", new[] { "prep_mother_encouragement" });
@@ -585,14 +584,14 @@ namespace FinalApproach.Story.Editor
                 ["narrativeTrigger"] = stadiumDoorTrigger
             });
             SetString(stadiumDoorInteraction, "prompt", "[E] Enter Stadium");
-            SetFloat(stadiumDoorInteraction, "interactionDistance", 8f);
+            SetFloat(stadiumDoorInteraction, "interactionDistance", 40f);
             UnityEventTools.AddPersistentListener(stadiumDoorInteraction.OnInteracted,
                 stadiumDoorTransition.TryLoadDestination);
 
             Vector3 equipmentPosition = prepPlayer.transform.position +
                 prepPlayer.transform.right * 2.4f + prepPlayer.transform.forward * 2.2f + Vector3.up * 1.05f;
             GameObject equipmentJavelin = CreateDisplayJavelin("CompetitionJavelin_Check", equipmentPosition,
-                Quaternion.Euler(90f, prepPlayer.transform.eulerAngles.y, 0f));
+                Quaternion.Euler(90f, prepPlayer.transform.eulerAngles.y, 0f), prepPlayer.transform);
             AddDialogueInteraction(equipmentJavelin, prepPlayer.transform, "[E] Inspect Competition Javelin",
                 equipmentDialogue, System.Array.Empty<string>(), "prep_equipment_checked", 15f);
             AddWorldMarker(equipmentJavelin, "Inspect Competition Javelin",
@@ -606,8 +605,11 @@ namespace FinalApproach.Story.Editor
                 new[] { "prep_equipment_checked" }, "prep_mother_encouragement", 15f);
             AddWorldMarker(motherObject, "Talk to Mother", new[] { "prep_equipment_checked" },
                 "prep_mother_encouragement", 2.2f, false);
+            float entranceMarkerHeight = TryGetRendererBounds(prepPlayer.transform, out Bounds prepPlayerBounds)
+                ? prepPlayerBounds.size.y * 0.9f
+                : 40f;
             AddWorldMarker(stadiumDoorHost, "Enter the Stadium", new[] { "prep_mother_encouragement" },
-                "chapter2_stadium_entered", 3f, false);
+                "chapter2_stadium_entered", entranceMarkerHeight, false);
 
             EditorSceneManager.SaveScene(preparation, TrainingPrepScenePath);
 
@@ -827,10 +829,12 @@ namespace FinalApproach.Story.Editor
             return true;
         }
 
-        private static GameObject CreateDisplayJavelin(string name, Vector3 position, Quaternion rotation)
+        private static GameObject CreateDisplayJavelin(string name, Vector3 position, Quaternion rotation,
+            Transform sizeReference)
         {
             GameObject javelin = CreateFittedAsset(JavelinPrefabPath, name, position,
                 new Vector3(0.12f, 0.12f, 2.25f), rotation);
+            MatchPropLength(javelin, sizeReference, position, 1.35f);
 
             Rigidbody rigidbody = javelin.GetComponent<Rigidbody>();
             if (rigidbody != null)
@@ -843,6 +847,24 @@ namespace FinalApproach.Story.Editor
                 collider.enabled = false;
 
             return javelin;
+        }
+
+        private static void MatchPropLength(GameObject prop, Transform reference, Vector3 placement,
+            float referenceHeightMultiplier)
+        {
+            if (reference == null || !TryGetRendererBounds(prop.transform, out Bounds propBounds) ||
+                !TryGetRendererBounds(reference, out Bounds referenceBounds))
+                return;
+
+            float currentLength = Mathf.Max(propBounds.size.x, propBounds.size.y, propBounds.size.z);
+            float targetLength = referenceBounds.size.y * referenceHeightMultiplier;
+            if (currentLength <= 0.01f || targetLength <= 0.01f)
+                return;
+
+            prop.transform.localScale *= targetLength / currentLength;
+            TryGetRendererBounds(prop.transform, out propBounds);
+            prop.transform.position += new Vector3(placement.x - propBounds.center.x,
+                placement.y - propBounds.min.y, placement.z - propBounds.center.z);
         }
 
         private static void ApplyUrpMotherMaterials(GameObject character)

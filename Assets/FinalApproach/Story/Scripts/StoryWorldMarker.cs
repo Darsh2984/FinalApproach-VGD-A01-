@@ -15,7 +15,7 @@ namespace FinalApproach.Story
         [SerializeField] private string[] requiredFlags = Array.Empty<string>();
         [SerializeField] private string completionFlag;
         [SerializeField] private float markerHeight = 2f;
-        [SerializeField] private float maxVisibleDistance = 60f;
+        [SerializeField] private float maxVisibleDistance = 120f;
         [SerializeField] private bool optional;
 
         private Transform visualRoot;
@@ -50,7 +50,7 @@ namespace FinalApproach.Story
             if (mainCamera != null)
             {
                 float distance = Vector3.Distance(mainCamera.transform.position, visualRoot.position);
-                float scale = 0.0025f * Mathf.Clamp(distance / 9f, 0.8f, 1.8f);
+                float scale = 0.0055f * Mathf.Clamp(distance / 9f, 0.9f, 2.2f);
                 visualRoot.localScale = Vector3.one * scale;
             }
         }
@@ -70,6 +70,14 @@ namespace FinalApproach.Story
         private void BuildVisual()
         {
             baseHeight = markerHeight;
+            Renderer[] targetRenderers = GetComponentsInChildren<Renderer>(true);
+            if (targetRenderers.Length > 0)
+            {
+                Bounds targetBounds = targetRenderers[0].bounds;
+                for (int index = 1; index < targetRenderers.Length; index++)
+                    targetBounds.Encapsulate(targetRenderers[index].bounds);
+                baseHeight = Mathf.Max(baseHeight, targetBounds.max.y - transform.position.y + markerHeight * 0.25f);
+            }
             GameObject root = new("ObjectiveMarker_Visual", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             visualRoot = root.transform;
             visualRoot.position = transform.position + Vector3.up * baseHeight;
