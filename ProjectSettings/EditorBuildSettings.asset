@@ -6,20 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/FinalApproach/Story/Scenes/MainMenu.unity
-    guid: dfc2aa9062680274d9073126b425952c
+    path: Assets/FinalApproach/Scenes/Story/StoryMainMenu.unity
+    guid: 4d428ec485118af47b09f461414c60b5
   - enabled: 1
-    path: Assets/FinalApproach/Story/Scenes/Story_Home.unity
-    guid: b2b36cce628fff141b37762159800f01
+    path: Assets/FinalApproach/Scenes/Story/StoryLevel1_Home.unity
+    guid: af2e6f3b4d0d57748a109cce1d8d3939
   - enabled: 1
-    path: Assets/FinalApproach/Story/Scenes/Story_TrainingPreparation.unity
-    guid: ce54b5d90de1e964f91f9948328f6c24
-  - enabled: 1
-    path: Assets/FinalApproach/Story/Scenes/Story_TrainingStadium.unity
-    guid: ab04dd235054cc64aa83f8cc8a12db46
-  - enabled: 0
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/FinalApproach/Scenes/Story/StoryLevel2_HospitalDream.unity
+    guid: 129f58576044c8749acf07767afd66e4
   - enabled: 1
     path: Assets/FinalApproach/Scenes/AthletePreparation.unity
     guid: 3647b1ee29b257644978921c01d2be0b

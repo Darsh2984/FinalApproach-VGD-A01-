@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 094a6667d7dbe3f42a4330136d26350c, type: 3}
+  m_Name: D_Mom_Bedside
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueData
+  lines:
+  - speaker: Adam
+    text: Mom! Why did you never tell me?
+  - speaker: Mom
+    text: Because you would have done exactly what you are doing now. Panicking.
+  - speaker: Adam
+    text: The final is Sunday. I am staying here.
+  - speaker: Mom
+    text: Listen to me. I have watched every throw you ever made. I will watch this one too, from wherever I am.
+  - speaker: Mom
+    text: So tell me. What will you do?
+  choices: []
+  flagToSetWhenFinished: 

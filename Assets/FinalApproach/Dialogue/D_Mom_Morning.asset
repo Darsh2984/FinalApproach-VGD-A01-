@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 094a6667d7dbe3f42a4330136d26350c, type: 3}
+  m_Name: D_Mom_Morning
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueData
+  lines:
+  - speaker: Mom
+    text: You are up early, champion. Nervous?
+  - speaker: Adam
+    text: A little. It is the qualifier, Mom.
+  - speaker: Mom
+    text: Eat first. A full stomach throws further than an empty one.
+  - speaker: Mom
+    text: I have never missed one of your tournaments. Not when you were seven. Not today.
+  - speaker: Adam
+    text: I know. Front row. Loudest voice in the crowd.
+  - speaker: Mom
+    text: 'Pack your bag: your spikes, your bottle. And take the photo, the one from your first medal.'
+  - speaker: Adam
+    text: The photo? Why?
+  - speaker: Mom
+    text: So when you stand on that runway, you remember who taught you to never give up. Go. My champion.
+  choices: []
+  flagToSetWhenFinished: talkedToMom

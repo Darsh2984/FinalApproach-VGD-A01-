@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 094a6667d7dbe3f42a4330136d26350c, type: 3}
+  m_Name: D_Doctor
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueData
+  lines:
+  - speaker: Dr. Layla
+    text: You are her son. She collapsed this morning. Her heart has been weak for a long time.
+  - speaker: Adam
+    text: She never said anything.
+  - speaker: Dr. Layla
+    text: She asked us not to. She said her boy has a final to win.
+  - speaker: Dr. Layla
+    text: She is awake now. Room 2, at the end of the corridor. Keep her calm, and keep it short.
+  choices: []
+  flagToSetWhenFinished: metDoctor
