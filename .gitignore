@@ -73,3 +73,8 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Local GDD generation and visual QA intermediates (final DOCX/PDF stay tracked)
+/Submission/gdd_assets/
+/Submission/rendered*/
+/Submission/build_gdd.py

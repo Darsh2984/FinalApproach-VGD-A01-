@@ -32,6 +32,10 @@ namespace FinalApproach.Story.Editor
         private const string HomeScenePath = Root + "/Scenes/Story_Home.unity";
         private const string TrainingPrepScenePath = Root + "/Scenes/Story_TrainingPreparation.unity";
         private const string TrainingStadiumScenePath = Root + "/Scenes/Story_TrainingStadium.unity";
+        private const string HospitalScenePath = Root + "/Scenes/Story_HospitalDecision.unity";
+        private const string FinalStadiumScenePath = Root + "/Scenes/Story_FinalTournament.unity";
+        private const string EpilogueScenePath = Root + "/Scenes/Story_Epilogue.unity";
+        private const string HospitalPrefabs = "Assets/Dnk_Dev/HospitalHorrorPack/Prefab";
 
         [MenuItem("Final Approach/Assignment 03/Build Story Foundation")]
         public static void BuildFoundation()
@@ -42,6 +46,9 @@ namespace FinalApproach.Story.Editor
             CreateMainMenuScene();
             CreateHomeChapter();
             CreateTrainingChapters();
+            CreateHospitalDecisionChapter();
+            CreateFinalTournamentChapter();
+            CreateEpilogueChapter();
             PrependStoryScenesToBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -57,10 +64,15 @@ namespace FinalApproach.Story.Editor
             RequireAsset<SceneAsset>(HomeScenePath);
             RequireAsset<SceneAsset>(TrainingPrepScenePath);
             RequireAsset<SceneAsset>(TrainingStadiumScenePath);
+            RequireAsset<SceneAsset>(HospitalScenePath);
+            RequireAsset<SceneAsset>(FinalStadiumScenePath);
+            RequireAsset<SceneAsset>(EpilogueScenePath);
 
             string[] buildPaths = EditorBuildSettings.scenes.Select(item => item.path).ToArray();
-            if (buildPaths.Length < 4 || buildPaths[0] != MainMenuScenePath || buildPaths[1] != HomeScenePath ||
-                buildPaths[2] != TrainingPrepScenePath || buildPaths[3] != TrainingStadiumScenePath)
+            if (buildPaths.Length < 7 || buildPaths[0] != MainMenuScenePath || buildPaths[1] != HomeScenePath ||
+                buildPaths[2] != TrainingPrepScenePath || buildPaths[3] != TrainingStadiumScenePath ||
+                buildPaths[4] != HospitalScenePath || buildPaths[5] != FinalStadiumScenePath ||
+                buildPaths[6] != EpilogueScenePath)
                 throw new System.InvalidOperationException("Narrative scenes are not ordered first in Build Settings.");
 
             Scene menu = EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
@@ -109,6 +121,24 @@ namespace FinalApproach.Story.Editor
             if (Object.FindObjectsByType<StoryConditionalDialogue>().Length < 2)
                 throw new System.InvalidOperationException("Story Training Stadium is missing performance story beats.");
             ValidateMissingScripts(stadium);
+
+            Scene hospital = EditorSceneManager.OpenScene(HospitalScenePath, OpenSceneMode.Single);
+            RequireSceneObject(hospital, "HospitalBed");
+            RequireSceneObject(hospital, "Mother_Hospital");
+            ValidateInteractionDialogue(hospital, "Mother_Hospital_StoryInteraction");
+            if (Object.FindObjectsByType<StoryConditionalDialogue>().Length < 2)
+                throw new System.InvalidOperationException("Hospital must contain both choice-dependent dream beats.");
+            ValidateMissingScripts(hospital);
+
+            Scene final = EditorSceneManager.OpenScene(FinalStadiumScenePath, OpenSceneMode.Single);
+            if (Object.FindAnyObjectByType<CompetitionStoryAdapter>() == null)
+                throw new System.InvalidOperationException("Final Tournament is missing its story adapter.");
+            ValidateMissingScripts(final);
+
+            Scene epilogue = EditorSceneManager.OpenScene(EpilogueScenePath, OpenSceneMode.Single);
+            RequireSceneObject(epilogue, "GoldMedal");
+            RequireSceneObject(epilogue, "MotherPhoto");
+            ValidateMissingScripts(epilogue);
 
             Debug.Log("Assignment 03 story foundation validation passed.");
         }
@@ -528,7 +558,7 @@ namespace FinalApproach.Story.Editor
                 "Review the result and speak with your supporters.", "chapter2_complete", null);
             ObjectiveData targetObjective = CreateObjective(
                 Root + "/Data/Objective_Training_Target.asset", "training_target", "Reach the Training Mark",
-                "Land a legal throw of at least 35 metres.", "story_target_reached", completeObjective);
+                "Land a legal throw of at least 8 metres.", "story_target_reached", completeObjective);
             ObjectiveData legalObjective = CreateObjective(
                 Root + "/Data/Objective_Training_Legal.asset", "training_legal", "Build a Legal Throw",
                 "Use your run-up, release before the line, and complete one legal throw.", "story_valid_throw", targetObjective);
@@ -634,7 +664,7 @@ namespace FinalApproach.Story.Editor
 
             CompetitionStoryAdapter adapter = stadiumFlow.AddComponent<CompetitionStoryAdapter>();
             Configure(adapter, new Dictionary<string, Object> { ["throwController"] = throwController });
-            SetFloat(adapter, "targetDistance", 35f);
+            SetFloat(adapter, "targetDistance", 8f);
 
             NarrativeInputGate stadiumInputGate = stadiumFlow.AddComponent<NarrativeInputGate>();
             SetObjectArray(stadiumInputGate, "gameplayBehaviours", new Object[] { runController, throwController });
@@ -655,7 +685,370 @@ namespace FinalApproach.Story.Editor
             GameObject spectatorMother = CreateMotherCharacter("Mother_StadiumSupport",
                 stadiumPlayer.position + new Vector3(5f, 0f, 7f), Quaternion.Euler(0f, 210f, 0f), stadiumPlayer);
 
+            GameObject hospitalExit = new("HospitalCall_Exit");
+            hospitalExit.transform.position = stadiumPlayer.position + stadiumPlayer.forward * 7f;
+            NarrativeTrigger hospitalExitTrigger = hospitalExit.AddComponent<NarrativeTrigger>();
+            SetStringArray(hospitalExitTrigger, "requiredFlags", new[] { "chapter2_complete" });
+            SetString(hospitalExitTrigger, "flagToSet", "hospital_called");
+            StorySceneTransition hospitalTransition = hospitalExit.AddComponent<StorySceneTransition>();
+            SetString(hospitalTransition, "destinationScene", "Story_HospitalDecision");
+            SetStringArray(hospitalTransition, "requiredFlags", new[] { "chapter2_complete" });
+            StoryInteractable hospitalInteraction = hospitalExit.AddComponent<StoryInteractable>();
+            Configure(hospitalInteraction, new Dictionary<string, Object>
+            {
+                ["player"] = stadiumPlayer,
+                ["interactionTarget"] = hospitalExit.transform,
+                ["narrativeTrigger"] = hospitalExitTrigger
+            });
+            SetString(hospitalInteraction, "prompt", "[E] Answer the hospital call");
+            SetFloat(hospitalInteraction, "interactionDistance", 5f);
+            UnityEventTools.AddPersistentListener(hospitalInteraction.OnInteracted,
+                hospitalTransition.TryLoadDestination);
+            AddWorldMarker(hospitalExit, "Answer Hospital Call", new[] { "chapter2_complete" },
+                "hospital_called", 3.5f, false);
+
             EditorSceneManager.SaveScene(stadium, TrainingStadiumScenePath);
+        }
+
+        private static void CreateHospitalDecisionChapter()
+        {
+            DialogueData stayResponse = CreateDialogue(
+                Root + "/Dialogue/Hospital_StayResponse.asset", "hospital_choice_complete",
+                new DialogueLine { speaker = "Athlete", text = "I am staying. The final can wait; you cannot." },
+                new DialogueLine { speaker = "Mother", text = "Then sit with me for a while. No stadium ever gave me more pride than this moment." });
+            DialogueData trainResponse = CreateDialogue(
+                Root + "/Dialogue/Hospital_TrainResponse.asset", "hospital_choice_complete",
+                new DialogueLine { speaker = "Athlete", text = "I will keep training, and I will carry you into every step of the run-up." },
+                new DialogueLine { speaker = "Mother", text = "Then go without guilt. Let every throw say what words cannot." });
+            DialogueData choiceDialogue = CreateDialogue(
+                Root + "/Dialogue/Hospital_Choice.asset", "hospital_choice_presented",
+                new DialogueLine { speaker = "Mother", text = "The final is close. You must choose what you can live with: stay here, or keep preparing." });
+            choiceDialogue.choices = new[]
+            {
+                new DialogueChoice { label = "1 — Stay with Mother", flagToSet = "choice_stayed_with_mother", nextDialogue = stayResponse },
+                new DialogueChoice { label = "2 — Train for Her", flagToSet = "choice_trained_for_mother", nextDialogue = trainResponse }
+            };
+            EditorUtility.SetDirty(choiceDialogue);
+
+            DialogueData opening = CreateDialogue(
+                Root + "/Dialogue/Hospital_Opening.asset", "hospital_intro_complete",
+                new DialogueLine { speaker = "Dr. Layla", text = "Her condition changed quickly. She is stable for now, but the next hours matter." },
+                new DialogueLine { speaker = "Athlete", text = "She never missed one of my tournaments. I should have noticed how tired she was." });
+            DialogueData chart = CreateDialogue(
+                Root + "/Dialogue/Hospital_Chart.asset", "hospital_chart_read",
+                new DialogueLine { speaker = "Athlete", text = "The chart confirms months of treatment. She hid the appointments so I would keep training." });
+            DialogueData stayedDream = CreateDialogue(
+                Root + "/Dialogue/Hospital_DreamStayed.asset", "hospital_dream_complete",
+                new DialogueLine { speaker = "Mother", text = "You stayed when I needed you. Tomorrow, compete without wondering whether you chose love." },
+                new DialogueLine { speaker = "Athlete", text = "I will throw with the calm you gave me." });
+            DialogueData trainedDream = CreateDialogue(
+                Root + "/Dialogue/Hospital_DreamTrained.asset", "hospital_dream_complete",
+                new DialogueLine { speaker = "Mother", text = "You kept moving because I asked you to. Do not turn that promise into guilt." },
+                new DialogueLine { speaker = "Athlete", text = "Every step tomorrow will be for you." });
+
+            ObjectiveData leaveObjective = CreateObjective(
+                Root + "/Data/Objective_Hospital_Leave.asset", "hospital_leave", "Carry Her With You",
+                "Follow the gold marker and leave for the final tournament.", "hospital_departed", null);
+            ObjectiveData dreamObjective = CreateObjective(
+                Root + "/Data/Objective_Hospital_Dream.asset", "hospital_dream", "A Last Conversation",
+                "Listen to the memory shaped by your decision.", "hospital_dream_complete", leaveObjective);
+            ObjectiveData choiceObjective = CreateObjective(
+                Root + "/Data/Objective_Hospital_Choice.asset", "hospital_choice", "The Choice",
+                "Speak to Mother, then choose with the mouse or press 1 or 2.", "hospital_choice_complete", dreamObjective);
+            ObjectiveData chartObjective = CreateObjective(
+                Root + "/Data/Objective_Hospital_Chart.asset", "hospital_chart", "What She Hid",
+                "Inspect the medical box beside the bed.", "hospital_chart_read", choiceObjective);
+            ObjectiveData introObjective = CreateObjective(
+                Root + "/Data/Objective_Hospital_Intro.asset", "hospital_intro", "The Hospital Call",
+                "Listen to Dr. Layla.", "hospital_intro_complete", chartObjective);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            GameObject player = CreateNarrativePlayer("HospitalFollowCamera", new Vector3(0f, 0.05f, -3.2f));
+            Behaviour playerController = player.GetComponent("ThirdPersonController") as Behaviour;
+
+            GameObject floorCollider = new("HospitalFloor_Collider", typeof(BoxCollider));
+            floorCollider.transform.position = new Vector3(0f, -0.12f, 1f);
+            floorCollider.transform.localScale = new Vector3(12f, 0.2f, 12f);
+            CreatePlacedAsset(HospitalPrefabs + "/P_Floor_01.prefab", "HospitalFloor", Vector3.zero, Quaternion.identity);
+            CreatePlacedAsset(HospitalPrefabs + "/P_Wall_01.prefab", "HospitalWall_North", new Vector3(0f, 0f, 5f), Quaternion.identity);
+            CreatePlacedAsset(HospitalPrefabs + "/P_Wall_01.prefab", "HospitalWall_South", new Vector3(0f, 0f, -5f), Quaternion.Euler(0f, 180f, 0f));
+            CreatePlacedAsset(HospitalPrefabs + "/P_Wall_02.prefab", "HospitalWall_East", new Vector3(5f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
+            CreatePlacedAsset(HospitalPrefabs + "/P_Module_DoorRoom_01.prefab", "HospitalExitDoor", new Vector3(-5f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            GameObject bed = CreatePlacedAsset(HospitalPrefabs + "/P_Bed_01.prefab", "HospitalBed", new Vector3(2.2f, 0f, 1.7f), Quaternion.Euler(0f, 180f, 0f));
+            CreatePlacedAsset(HospitalPrefabs + "/P_BedBedding.prefab", "HospitalBedding", new Vector3(2.2f, 0f, 1.7f), Quaternion.Euler(0f, 180f, 0f));
+            GameObject medicalBox = CreatePlacedAsset(HospitalPrefabs + "/P_Med_box_01.prefab", "MotherMedicalBox", new Vector3(0.9f, 0.75f, 1.7f), Quaternion.identity);
+            CreatePlacedAsset(HospitalPrefabs + "/P_Lamp.prefab", "HospitalLamp", new Vector3(0f, 2.8f, 1f), Quaternion.identity);
+
+            GameObject mother = CreateMotherCharacter("Mother_Hospital", new Vector3(2.2f, 0f, 1.7f),
+                Quaternion.Euler(0f, 180f, 0f), player.transform);
+            mother.transform.SetPositionAndRotation(new Vector3(2.2f, 1.05f, 1.7f), Quaternion.Euler(72f, 180f, 0f));
+            GameObject doctor = CreateCharacterAtHeight(
+                "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Models/Armature.fbx",
+                "Doctor_Layla", new Vector3(-1.6f, 0f, 1.4f), 1.7f, Quaternion.Euler(0f, 145f, 0f));
+
+            CreateStoryLight("Hospital Directional Light", LightType.Directional,
+                new Color(0.76f, 0.85f, 1f), 0.65f, new Vector3(50f, -30f, 0f), Vector3.zero);
+            CreateStoryLight("Bedside Light", LightType.Point,
+                new Color(1f, 0.82f, 0.62f), 8f, Vector3.zero, new Vector3(1.2f, 2.4f, 1.2f));
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+            GameObject flow = new("HospitalStoryFlow");
+            StorySceneEntry entry = flow.AddComponent<StorySceneEntry>();
+            entry.ConfigureEntry("hospital_entered", opening, introObjective);
+            EditorUtility.SetDirty(entry);
+            NarrativeInputGate inputGate = flow.AddComponent<NarrativeInputGate>();
+            if (playerController != null)
+                SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { playerController });
+
+            AddDialogueInteraction(medicalBox, player.transform, "[E] Inspect Medical Box", chart,
+                new[] { "hospital_intro_complete" }, "hospital_chart_read", 5f);
+            AddWorldMarker(medicalBox, "Inspect Medical Box", new[] { "hospital_intro_complete" },
+                "hospital_chart_read", 1.8f, false);
+            AddDialogueInteraction(mother, player.transform, "[E] Speak to Mother", choiceDialogue,
+                new[] { "hospital_chart_read" }, "hospital_choice_presented", 5f);
+            AddWorldMarker(mother, "Speak to Mother", new[] { "hospital_chart_read" },
+                "hospital_choice_complete", 2.2f, false);
+
+            StoryConditionalDialogue stayedBeat = flow.AddComponent<StoryConditionalDialogue>();
+            stayedBeat.ConfigureBeat(stayedDream,
+                new[] { "hospital_choice_complete", "choice_stayed_with_mother" }, "hospital_dream_complete");
+            EditorUtility.SetDirty(stayedBeat);
+            StoryConditionalDialogue trainedBeat = flow.AddComponent<StoryConditionalDialogue>();
+            trainedBeat.ConfigureBeat(trainedDream,
+                new[] { "hospital_choice_complete", "choice_trained_for_mother" }, "hospital_dream_complete");
+            EditorUtility.SetDirty(trainedBeat);
+
+            GameObject exit = new("HospitalToFinal_StoryInteraction");
+            exit.transform.position = new Vector3(-4.2f, 0f, 0f);
+            AddSceneTransitionInteraction(exit, player.transform, "[E] Leave for the Final",
+                "Story_FinalTournament", new[] { "hospital_dream_complete" }, "hospital_departed", 5f);
+            AddWorldMarker(exit, "Leave for the Final", new[] { "hospital_dream_complete" },
+                "hospital_departed", 3f, false);
+
+            AddEstablishingShot(flow, "Hospital Establishing Camera", new Vector3(-5.5f, 4.2f, -6.5f),
+                new Vector3(0.5f, 1.1f, 1.2f), playerController, "hospital_cutscene_complete", 4.5f);
+            EditorSceneManager.SaveScene(scene, HospitalScenePath);
+        }
+
+        private static void CreateFinalTournamentChapter()
+        {
+            DialogueData opening = CreateDialogue(
+                Root + "/Dialogue/Final_Opening.asset", "final_intro_complete",
+                new DialogueLine { speaker = "Coach Hany", text = "This is the final. Do not chase the crowd; repeat the rhythm you built in training." },
+                new DialogueLine { speaker = "Athlete", text = "One run-up. One release. Everything she taught me comes with me." });
+            DialogueData victory = CreateDialogue(
+                Root + "/Dialogue/Final_Victory.asset", "final_won",
+                new DialogueLine { speaker = "Announcer", text = "A legal winning mark. The gold medal belongs to our new champion!" },
+                new DialogueLine { speaker = "Athlete", text = "This medal was never mine alone." });
+
+            ObjectiveData podiumObjective = CreateObjective(
+                Root + "/Data/Objective_Final_Podium.asset", "final_podium", "The Medal",
+                "Follow the gold marker to complete the ceremony.", "epilogue_started", null);
+            ObjectiveData winningObjective = CreateObjective(
+                Root + "/Data/Objective_Final_Win.asset", "final_win", "Throw for Her",
+                "Land a legal throw of at least 10 metres.", "final_winning_throw", podiumObjective);
+            ObjectiveData introObjective = CreateObjective(
+                Root + "/Data/Objective_Final_Intro.asset", "final_intro", "The Final Approach",
+                "Listen to Coach Hany, then begin your run-up.", "final_intro_complete", winningObjective);
+
+            Scene source = EditorSceneManager.OpenScene(
+                "Assets/FinalApproach/Scenes/FinalApproach_Stadium.unity", OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(source, FinalStadiumScenePath, true);
+            Scene scene = EditorSceneManager.OpenScene(FinalStadiumScenePath, OpenSceneMode.Single);
+            ThrowController throwController = Object.FindAnyObjectByType<ThrowController>();
+            PlayerRunController runController = Object.FindAnyObjectByType<PlayerRunController>();
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            if (throwController == null || runController == null || gameManager == null)
+                throw new System.InvalidOperationException("The final stadium gameplay controllers are incomplete.");
+
+            gameManager.enabled = false;
+            runController.StopRunning();
+            GameObject flow = new("FinalTournamentStoryFlow");
+            StorySceneEntry entry = flow.AddComponent<StorySceneEntry>();
+            entry.ConfigureEntry("final_entered", opening, introObjective);
+            EditorUtility.SetDirty(entry);
+            CompetitionStoryAdapter adapter = flow.AddComponent<CompetitionStoryAdapter>();
+            Configure(adapter, new Dictionary<string, Object> { ["throwController"] = throwController });
+            SetFloat(adapter, "targetDistance", 10f);
+            SetString(adapter, "validThrowFlag", "final_valid_throw");
+            SetString(adapter, "targetReachedFlag", "final_winning_throw");
+            SetString(adapter, "perfectReleaseFlag", "final_perfect_release");
+            NarrativeInputGate inputGate = flow.AddComponent<NarrativeInputGate>();
+            SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { runController, throwController });
+            EnableBehaviourOnFlag managerGate = flow.AddComponent<EnableBehaviourOnFlag>();
+            Configure(managerGate, new Dictionary<string, Object> { ["target"] = gameManager });
+            SetString(managerGate, "requiredFlag", "final_intro_complete");
+            StoryConditionalDialogue winBeat = flow.AddComponent<StoryConditionalDialogue>();
+            winBeat.ConfigureBeat(victory, new[] { "final_winning_throw" }, "final_won");
+            EditorUtility.SetDirty(winBeat);
+
+            Transform player = throwController.transform;
+            GameObject podium = new("FinalPodium_StoryInteraction");
+            podium.transform.position = player.position + new Vector3(7f, 0f, 6f);
+            AddSceneTransitionInteraction(podium, player, "[E] Accept the Gold Medal",
+                "Story_Epilogue", new[] { "final_won" }, "epilogue_started", 5f);
+            AddWorldMarker(podium, "Accept Gold Medal", new[] { "final_won" },
+                "epilogue_started", 3.5f, false);
+            CreateMotherCharacter("Mother_Memory", player.position + new Vector3(5f, 0f, 7f),
+                Quaternion.Euler(0f, 210f, 0f), player);
+            AddEstablishingShot(flow, "Final Stadium Cinemachine Shot", player.position + new Vector3(-10f, 6f, -12f),
+                player.position + new Vector3(0f, 1.5f, 14f), runController, "final_cutscene_complete", 5f);
+            EditorSceneManager.SaveScene(scene, FinalStadiumScenePath);
+        }
+
+        private static void CreateEpilogueChapter()
+        {
+            DialogueData opening = CreateDialogue(
+                Root + "/Dialogue/Epilogue_Opening.asset", "epilogue_intro_complete",
+                new DialogueLine { speaker = "Athlete", text = "The stadium is quiet now. Home is where the promise began." });
+            DialogueData stayedReflection = CreateDialogue(
+                Root + "/Dialogue/Epilogue_Stayed.asset", "epilogue_reflection_complete",
+                new DialogueLine { speaker = "Athlete", text = "I remember holding her hand, not the hours I missed at training. That choice steadied me in the final." });
+            DialogueData trainedReflection = CreateDialogue(
+                Root + "/Dialogue/Epilogue_Trained.asset", "epilogue_reflection_complete",
+                new DialogueLine { speaker = "Athlete", text = "I remember leaving because she asked me to. The guilt followed me, but so did her trust." });
+            DialogueData medalDialogue = CreateDialogue(
+                Root + "/Dialogue/Epilogue_Medal.asset", "story_complete",
+                new DialogueLine { speaker = "Athlete", text = "You never missed a tournament, Mom. This time, I brought the tournament home to you." },
+                new DialogueLine { speaker = "Athlete", text = "The gold hangs beside her photograph. The final approach is over; her voice remains." });
+
+            ObjectiveData returnObjective = CreateObjective(
+                Root + "/Data/Objective_Epilogue_Return.asset", "epilogue_return", "Story Complete",
+                "Use the front door to return to the main menu.", "returned_to_menu", null);
+            ObjectiveData medalObjective = CreateObjective(
+                Root + "/Data/Objective_Epilogue_Medal.asset", "epilogue_medal", "For Mother",
+                "Place the gold medal beside Mother's photograph.", "story_complete", returnObjective);
+            ObjectiveData reflectionObjective = CreateObjective(
+                Root + "/Data/Objective_Epilogue_Reflection.asset", "epilogue_reflection", "What Remains",
+                "Listen to how your hospital decision shaped the memory.", "epilogue_reflection_complete", medalObjective);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Material wall = GetOrCreateMaterial("Epilogue_Wall", new Color(0.49f, 0.42f, 0.34f));
+            Material floor = GetOrCreateMaterial("Epilogue_Floor", new Color(0.16f, 0.10f, 0.07f));
+            CreateCube("EpilogueFloor", new Vector3(0f, -0.1f, 0f), new Vector3(10f, 0.2f, 8f), floor);
+            CreateCube("EpilogueWall", new Vector3(0f, 1.5f, 4f), new Vector3(10f, 3f, 0.2f), wall);
+            CreateFittedAsset(PolyHavenModels + "/sofa_02/sofa_02_1k.fbx", "EpilogueSofa",
+                new Vector3(-2.8f, 0f, 2.7f), new Vector3(2.8f, 1.05f, 1.2f), Quaternion.Euler(0f, 180f, 0f));
+            CreateFittedAsset(PolyHavenModels + "/dining_table/dining_table_1k.fbx", "MemoryTable",
+                new Vector3(2f, 0f, 2.4f), new Vector3(2.2f, 0.9f, 1.3f), Quaternion.identity);
+            GameObject photo = CreateFittedAsset(
+                PolyHavenModels + "/standing_picture_frame_01/standing_picture_frame_01_1k.fbx",
+                "MotherPhoto", new Vector3(2f, 0.92f, 2.5f), new Vector3(0.8f, 0.7f, 0.18f), Quaternion.Euler(0f, 180f, 0f));
+            Material gold = GetOrCreateMaterial("GoldMedal_Material", new Color(0.94f, 0.68f, 0.12f));
+            GameObject medal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            medal.name = "GoldMedal";
+            medal.transform.SetPositionAndRotation(new Vector3(1.55f, 0.96f, 2.4f), Quaternion.Euler(90f, 0f, 0f));
+            medal.transform.localScale = new Vector3(0.22f, 0.035f, 0.22f);
+            medal.GetComponent<Renderer>().sharedMaterial = gold;
+
+            GameObject player = CreateNarrativePlayer("EpilogueFollowCamera", new Vector3(0f, 0.05f, -2.8f));
+            Behaviour playerController = player.GetComponent("ThirdPersonController") as Behaviour;
+            CreateStoryLight("Epilogue Directional Light", LightType.Directional,
+                new Color(1f, 0.76f, 0.55f), 0.45f, new Vector3(46f, -30f, 0f), Vector3.zero);
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+            GameObject flow = new("EpilogueStoryFlow");
+            StorySceneEntry entry = flow.AddComponent<StorySceneEntry>();
+            entry.ConfigureEntry("epilogue_entered", opening, reflectionObjective);
+            EditorUtility.SetDirty(entry);
+            NarrativeInputGate inputGate = flow.AddComponent<NarrativeInputGate>();
+            if (playerController != null)
+                SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { playerController });
+            StoryConditionalDialogue stayedBeat = flow.AddComponent<StoryConditionalDialogue>();
+            stayedBeat.ConfigureBeat(stayedReflection,
+                new[] { "epilogue_intro_complete", "choice_stayed_with_mother" }, "epilogue_reflection_complete");
+            EditorUtility.SetDirty(stayedBeat);
+            StoryConditionalDialogue trainedBeat = flow.AddComponent<StoryConditionalDialogue>();
+            trainedBeat.ConfigureBeat(trainedReflection,
+                new[] { "epilogue_intro_complete", "choice_trained_for_mother" }, "epilogue_reflection_complete");
+            EditorUtility.SetDirty(trainedBeat);
+            AddDialogueInteraction(medal, player.transform, "[E] Place Medal by Mother's Photo", medalDialogue,
+                new[] { "epilogue_reflection_complete" }, "story_complete", 4.5f);
+            AddWorldMarker(photo, "Place the Gold Medal", new[] { "epilogue_reflection_complete" },
+                "story_complete", 2f, false);
+
+            GameObject exit = CreateCube("EpilogueFrontDoor", new Vector3(0f, 1.25f, 3.85f),
+                new Vector3(1.4f, 2.5f, 0.16f), GetOrCreateMaterial("Epilogue_Door", new Color(0.12f, 0.22f, 0.28f)));
+            AddSceneTransitionInteraction(exit, player.transform, "[E] Return to Main Menu", "MainMenu",
+                new[] { "story_complete" }, "returned_to_menu", 4.5f);
+            AddWorldMarker(exit, "Return to Main Menu", new[] { "story_complete" },
+                "returned_to_menu", 2.8f, false);
+            AddEstablishingShot(flow, "Epilogue Cinemachine Shot", new Vector3(-4.5f, 3.2f, -4.5f),
+                new Vector3(1.4f, 1.0f, 2.4f), playerController, "epilogue_cutscene_complete", 4f);
+            EditorSceneManager.SaveScene(scene, EpilogueScenePath);
+        }
+
+        private static GameObject CreateNarrativePlayer(string followCameraName, Vector3 position)
+        {
+            GameObject player = InstantiateAsset(
+                "Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/PlayerArmature.prefab", "Player");
+            player.transform.SetPositionAndRotation(position, Quaternion.identity);
+            player.tag = "Player";
+            InstantiateAsset("Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/MainCamera.prefab", "Main Camera");
+            GameObject followCamera = InstantiateAsset(
+                "Assets/Starter Assets/Runtime/ThirdPersonController/Prefabs/PlayerFollowCamera.prefab", followCameraName);
+            Transform cameraRoot = FindDeepChild(player.transform, "PlayerCameraRoot") ?? player.transform;
+            CinemachineCamera camera = followCamera.GetComponent<CinemachineCamera>();
+            if (camera != null)
+                camera.Target.TrackingTarget = cameraRoot;
+            return player;
+        }
+
+        private static GameObject CreatePlacedAsset(string path, string name, Vector3 position, Quaternion rotation)
+        {
+            GameObject instance = InstantiateAsset(path, name);
+            instance.transform.SetPositionAndRotation(position, rotation);
+            return instance;
+        }
+
+        private static Light CreateStoryLight(string name, LightType type, Color color, float intensity,
+            Vector3 eulerAngles, Vector3 position)
+        {
+            GameObject lightObject = new(name, typeof(Light));
+            lightObject.transform.SetPositionAndRotation(position, Quaternion.Euler(eulerAngles));
+            Light light = lightObject.GetComponent<Light>();
+            light.type = type;
+            light.color = color;
+            light.intensity = intensity;
+            if (type == LightType.Point)
+                light.range = 10f;
+            return light;
+        }
+
+        private static void AddSceneTransitionInteraction(GameObject target, Transform player, string prompt,
+            string destinationScene, string[] requiredFlags, string flagToSet, float interactionDistance)
+        {
+            NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            trigger.ConfigureInteraction(null, requiredFlags, flagToSet);
+            EditorUtility.SetDirty(trigger);
+            StorySceneTransition transition = target.AddComponent<StorySceneTransition>();
+            SetString(transition, "destinationScene", destinationScene);
+            SetStringArray(transition, "requiredFlags", requiredFlags);
+            StoryInteractable interactable = target.AddComponent<StoryInteractable>();
+            Configure(interactable, new Dictionary<string, Object>
+            {
+                ["player"] = player,
+                ["interactionTarget"] = target.transform,
+                ["narrativeTrigger"] = trigger
+            });
+            SetString(interactable, "prompt", prompt);
+            SetFloat(interactable, "interactionDistance", interactionDistance);
+            UnityEventTools.AddPersistentListener(interactable.OnInteracted, transition.TryLoadDestination);
+        }
+
+        private static void AddEstablishingShot(GameObject host, string cameraName, Vector3 cameraPosition,
+            Vector3 lookAtPosition, Behaviour gameplayBehaviour, string completionFlag, float duration)
+        {
+            GameObject cameraObject = new(cameraName, typeof(CinemachineCamera));
+            cameraObject.transform.position = cameraPosition;
+            cameraObject.transform.LookAt(lookAtPosition);
+            CinemachineCamera camera = cameraObject.GetComponent<CinemachineCamera>();
+            StoryCinemachineBeat beat = host.AddComponent<StoryCinemachineBeat>();
+            Configure(beat, new Dictionary<string, Object> { ["cinematicCamera"] = camera });
+            if (gameplayBehaviour != null)
+                SetObjectArray(beat, "gameplayBehavioursToDisable", new Object[] { gameplayBehaviour });
+            SetString(beat, "completionFlag", completionFlag);
+            SetFloat(beat, "duration", duration);
         }
 
         private static void AddTaskInteraction(GameObject target, Transform player, string prompt, string markerLabel,
@@ -1004,8 +1397,13 @@ namespace FinalApproach.Story.Editor
         {
             List<EditorBuildSettingsScene> scenes = EditorBuildSettings.scenes
                 .Where(scene => scene.path != MainMenuScenePath && scene.path != HomeScenePath &&
-                    scene.path != TrainingPrepScenePath && scene.path != TrainingStadiumScenePath)
+                    scene.path != TrainingPrepScenePath && scene.path != TrainingStadiumScenePath &&
+                    scene.path != HospitalScenePath && scene.path != FinalStadiumScenePath &&
+                    scene.path != EpilogueScenePath)
                 .ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(EpilogueScenePath, true));
+            scenes.Insert(0, new EditorBuildSettingsScene(FinalStadiumScenePath, true));
+            scenes.Insert(0, new EditorBuildSettingsScene(HospitalScenePath, true));
             scenes.Insert(0, new EditorBuildSettingsScene(TrainingStadiumScenePath, true));
             scenes.Insert(0, new EditorBuildSettingsScene(TrainingPrepScenePath, true));
             scenes.Insert(0, new EditorBuildSettingsScene(HomeScenePath, true));

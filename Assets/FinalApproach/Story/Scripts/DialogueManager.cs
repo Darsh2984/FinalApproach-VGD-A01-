@@ -34,6 +34,8 @@ namespace FinalApproach.Story
         private int currentLineIndex;
         private Coroutine typingRoutine;
         private bool lineIsTyping;
+        private CursorLockMode previousCursorLockMode;
+        private bool previousCursorVisible;
 
         public bool IsOpen => dialoguePanel != null && dialoguePanel.activeSelf;
 
@@ -67,8 +69,18 @@ namespace FinalApproach.Story
 
         private void Update()
         {
-            if (IsOpen && (Input.GetKeyDown(advanceKey) || Input.GetKeyDown(KeyCode.E)))
+            if (IsOpen && spawnedChoiceButtons.Count == 0 &&
+                (Input.GetKeyDown(advanceKey) || Input.GetKeyDown(KeyCode.E)))
                 Advance();
+
+            if (!IsOpen || spawnedChoiceButtons.Count == 0)
+                return;
+
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+                spawnedChoiceButtons[0].onClick.Invoke();
+            else if (spawnedChoiceButtons.Count > 1 &&
+                (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)))
+                spawnedChoiceButtons[1].onClick.Invoke();
         }
 
         public void StartDialogue(DialogueData dialogue)
@@ -79,10 +91,18 @@ namespace FinalApproach.Story
                 return;
             }
 
+            bool wasAlreadyOpen = IsOpen;
             currentDialogue = dialogue;
             currentLineIndex = 0;
             ClearChoices();
             SetGameplayEnabled(false);
+            if (!wasAlreadyOpen)
+            {
+                previousCursorLockMode = Cursor.lockState;
+                previousCursorVisible = Cursor.visible;
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
 
             dialoguePanel.SetActive(true);
             nextButton.gameObject.SetActive(true);
@@ -224,6 +244,8 @@ namespace FinalApproach.Story
             currentDialogue = null;
             dialoguePanel.SetActive(false);
             SetGameplayEnabled(true);
+            Cursor.lockState = previousCursorLockMode;
+            Cursor.visible = previousCursorVisible;
             OnDialogueFinished?.Invoke(finishedDialogue);
         }
 
