@@ -10,6 +10,7 @@ namespace FinalApproach.Story
     public sealed class StoryInteractable : MonoBehaviour
     {
         [SerializeField] private Transform player;
+        [SerializeField] private Transform interactionTarget;
         [SerializeField] private NarrativeTrigger narrativeTrigger;
         [SerializeField] private string prompt = "[E] Interact";
         [SerializeField, Min(0.1f)] private float interactionDistance = 3.5f;
@@ -34,18 +35,18 @@ namespace FinalApproach.Story
         {
             if (hasBeenUsed || player == null || DialogueManager.Instance?.IsOpen == true)
             {
-                StoryInteractionUI.Instance?.Hide();
+                StoryInteractionUI.Instance?.Hide(this);
                 return;
             }
 
-            bool isNearby = Vector3.Distance(player.position, transform.position) <= interactionDistance;
+            bool isNearby = DistanceToInteractionTarget() <= interactionDistance;
             if (!isNearby)
             {
-                StoryInteractionUI.Instance?.Hide();
+                StoryInteractionUI.Instance?.Hide(this);
                 return;
             }
 
-            StoryInteractionUI.Instance?.Show(prompt);
+            StoryInteractionUI.Instance?.Show(this, prompt);
             if (!Input.GetKeyDown(KeyCode.E))
                 return;
 
@@ -57,13 +58,35 @@ namespace FinalApproach.Story
             if (disableAfterSuccessfulUse)
             {
                 hasBeenUsed = true;
-                StoryInteractionUI.Instance?.Hide();
+                StoryInteractionUI.Instance?.Hide(this);
             }
+        }
+
+        private float DistanceToInteractionTarget()
+        {
+            Transform target = interactionTarget != null ? interactionTarget : transform;
+            float closestDistance = Vector3.Distance(player.position, target.position);
+
+            foreach (Collider targetCollider in target.GetComponentsInChildren<Collider>(true))
+            {
+                if (!targetCollider.enabled)
+                    continue;
+                closestDistance = Mathf.Min(closestDistance,
+                    Vector3.Distance(player.position, targetCollider.ClosestPoint(player.position)));
+            }
+
+            foreach (Renderer targetRenderer in target.GetComponentsInChildren<Renderer>(true))
+            {
+                closestDistance = Mathf.Min(closestDistance,
+                    Vector3.Distance(player.position, targetRenderer.bounds.ClosestPoint(player.position)));
+            }
+
+            return closestDistance;
         }
 
         private void OnDisable()
         {
-            StoryInteractionUI.Instance?.Hide();
+            StoryInteractionUI.Instance?.Hide(this);
         }
     }
 }

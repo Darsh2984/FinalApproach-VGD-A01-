@@ -88,6 +88,8 @@ namespace FinalApproach.Story.Editor
                 throw new System.InvalidOperationException("Story Training Preparation is missing narrative setup.");
             RequireSceneObject(preparation, "CompetitionJavelin_Check");
             GameObject preparationMother = RequireSceneObject(preparation, "Mother_TrainingSupport");
+            ValidateInteractionDialogue(preparation, "CompetitionJavelin_Check_StoryInteraction");
+            ValidateInteractionDialogue(preparation, "Mother_TrainingSupport_StoryInteraction");
             if (AssetDatabase.LoadAssetAtPath<GameObject>(RealisticMotherPrefabPath) != null)
             {
                 string motherSourcePath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preparationMother);
@@ -136,6 +138,22 @@ namespace FinalApproach.Story.Editor
                 .Sum(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount);
             if (missingCount > 0)
                 throw new System.InvalidOperationException($"Scene '{scene.name}' contains {missingCount} missing scripts.");
+        }
+
+        private static void ValidateInteractionDialogue(Scene scene, string interactionObjectName)
+        {
+            GameObject interactionObject = RequireSceneObject(scene, interactionObjectName);
+            NarrativeTrigger trigger = interactionObject.GetComponent<NarrativeTrigger>();
+            StoryInteractable interactable = interactionObject.GetComponent<StoryInteractable>();
+            if (trigger == null || interactable == null)
+                throw new System.InvalidOperationException($"'{interactionObjectName}' is missing its interaction chain.");
+
+            SerializedProperty dialogueProperty = new SerializedObject(trigger).FindProperty("dialogue");
+            if (dialogueProperty == null || dialogueProperty.objectReferenceValue == null)
+            {
+                throw new System.InvalidOperationException(
+                    $"'{interactionObjectName}' has no dialogue reference. Rebuild the Assignment 03 foundation.");
+            }
         }
 
         private static void EnsureFolders()
@@ -569,7 +587,7 @@ namespace FinalApproach.Story.Editor
                 ["narrativeTrigger"] = stadiumDoorTrigger
             });
             SetString(stadiumDoorInteraction, "prompt", "[E] Enter Stadium");
-            SetFloat(stadiumDoorInteraction, "interactionDistance", 12f);
+            SetFloat(stadiumDoorInteraction, "interactionDistance", 30f);
             UnityEventTools.AddPersistentListener(stadiumDoorInteraction.OnInteracted,
                 stadiumDoorTransition.TryLoadDestination);
 
@@ -578,7 +596,7 @@ namespace FinalApproach.Story.Editor
             GameObject equipmentJavelin = CreateDisplayJavelin("CompetitionJavelin_Check", equipmentPosition,
                 Quaternion.Euler(90f, prepPlayer.transform.eulerAngles.y, 0f));
             AddDialogueInteraction(equipmentJavelin, prepPlayer.transform, "[E] Inspect Competition Javelin",
-                equipmentDialogue, new[] { "training_prep_intro_complete" }, "prep_equipment_interaction_started");
+                equipmentDialogue, new[] { "training_prep_intro_complete" }, "prep_equipment_checked", 8f);
             AddWorldMarker(equipmentJavelin, "Inspect Competition Javelin",
                 new[] { "training_prep_intro_complete" }, "prep_equipment_checked", 1.4f, false);
 
@@ -587,7 +605,7 @@ namespace FinalApproach.Story.Editor
             GameObject motherObject = CreateMotherCharacter("Mother_TrainingSupport", preparationMotherPosition,
                 Quaternion.LookRotation(-prepPlayer.transform.forward, Vector3.up));
             AddDialogueInteraction(motherObject, prepPlayer.transform, "[E] Talk to Mother", prepMotherDialogue,
-                new[] { "prep_equipment_checked" }, "mother_training_talk_started");
+                new[] { "prep_equipment_checked" }, "prep_mother_encouragement", 8f);
             AddWorldMarker(motherObject, "Talk to Mother", new[] { "prep_equipment_checked" },
                 "prep_mother_encouragement", 2.2f, false);
             AddWorldMarker(stadiumEntrance.gameObject, "Enter the Stadium", new[] { "prep_mother_encouragement" },
@@ -673,21 +691,26 @@ namespace FinalApproach.Story.Editor
         }
 
         private static void AddDialogueInteraction(GameObject target, Transform player, string prompt,
-            DialogueData dialogue, string[] requiredFlags, string flagToSet)
+            DialogueData dialogue, string[] requiredFlags, string flagToSet, float interactionDistance = 4.5f)
         {
-            NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            GameObject interactionHost = new(target.name + "_StoryInteraction");
+            interactionHost.transform.position = target.transform.position;
+
+            NarrativeTrigger trigger = interactionHost.AddComponent<NarrativeTrigger>();
             SetBool(trigger, "activateOnPlayerEnter", false);
             Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
             SetStringArray(trigger, "requiredFlags", requiredFlags);
             SetString(trigger, "flagToSet", flagToSet);
 
-            StoryInteractable interactable = target.AddComponent<StoryInteractable>();
+            StoryInteractable interactable = interactionHost.AddComponent<StoryInteractable>();
             Configure(interactable, new Dictionary<string, Object>
             {
                 ["player"] = player,
+                ["interactionTarget"] = target.transform,
                 ["narrativeTrigger"] = trigger
             });
             SetString(interactable, "prompt", prompt);
+            SetFloat(interactable, "interactionDistance", interactionDistance);
         }
 
         private static DialogueData CreateDialogue(string path, string completionFlag, params DialogueLine[] lines)
@@ -769,7 +792,10 @@ namespace FinalApproach.Story.Editor
         {
             if (AssetDatabase.LoadAssetAtPath<GameObject>(RealisticMotherPrefabPath) != null)
             {
-                return CreateCharacterAtHeight(RealisticMotherPrefabPath, name, floorPosition, 1.67f, rotation);
+                GameObject mother = CreateCharacterAtHeight(RealisticMotherPrefabPath, name, floorPosition, 1.67f,
+                    rotation);
+                ApplyUrpMotherMaterials(mother);
+                return mother;
             }
 
             GameObject fallback = InstantiateAsset(LegacyMotherModelPath, name);
@@ -779,8 +805,8 @@ namespace FinalApproach.Story.Editor
 
         private static GameObject CreateDisplayJavelin(string name, Vector3 position, Quaternion rotation)
         {
-            GameObject javelin = InstantiateAsset(JavelinPrefabPath, name);
-            javelin.transform.SetPositionAndRotation(position, rotation);
+            GameObject javelin = CreateFittedAsset(JavelinPrefabPath, name, position,
+                new Vector3(0.12f, 0.12f, 2.25f), rotation);
 
             Rigidbody rigidbody = javelin.GetComponent<Rigidbody>();
             if (rigidbody != null)
@@ -793,6 +819,69 @@ namespace FinalApproach.Story.Editor
                 collider.enabled = false;
 
             return javelin;
+        }
+
+        private static void ApplyUrpMotherMaterials(GameObject character)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null)
+                return;
+
+            foreach (Renderer renderer in character.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] converted = renderer.sharedMaterials;
+                for (int index = 0; index < converted.Length; index++)
+                {
+                    Material source = converted[index];
+                    if (source == null)
+                        continue;
+
+                    string safeName = source.name.Replace(" (Instance)", string.Empty).Replace(" ", "_");
+                    string convertedPath = Root + "/Materials/Mother_" + safeName + "_URP.mat";
+                    Material target = AssetDatabase.LoadAssetAtPath<Material>(convertedPath);
+                    if (target == null)
+                    {
+                        target = new Material(urpLit) { name = "Mother_" + safeName + "_URP" };
+                        AssetDatabase.CreateAsset(target, convertedPath);
+                    }
+                    else
+                    {
+                        target.shader = urpLit;
+                    }
+
+                    Texture baseMap = source.HasProperty("_MainTex") ? source.GetTexture("_MainTex") : null;
+                    if (baseMap != null)
+                        target.SetTexture("_BaseMap", baseMap);
+                    if (source.HasProperty("_Color"))
+                        target.SetColor("_BaseColor", source.GetColor("_Color"));
+
+                    Texture normalMap = source.HasProperty("_BumpMap") ? source.GetTexture("_BumpMap") : null;
+                    if (normalMap != null)
+                    {
+                        target.SetTexture("_BumpMap", normalMap);
+                        target.EnableKeyword("_NORMALMAP");
+                    }
+
+                    bool alphaCutout = safeName.ToLowerInvariant().Contains("hair") ||
+                        safeName.ToLowerInvariant().Contains("eyelah");
+                    target.SetFloat("_AlphaClip", alphaCutout ? 1f : 0f);
+                    if (alphaCutout)
+                    {
+                        target.SetFloat("_Cutoff", 0.35f);
+                        target.EnableKeyword("_ALPHATEST_ON");
+                        target.renderQueue = 2450;
+                    }
+                    else
+                    {
+                        target.DisableKeyword("_ALPHATEST_ON");
+                        target.renderQueue = -1;
+                    }
+
+                    EditorUtility.SetDirty(target);
+                    converted[index] = target;
+                }
+                renderer.sharedMaterials = converted;
+            }
         }
 
         private static GameObject CreateCharacterAtHeight(string path, string name, Vector3 floorPosition,
