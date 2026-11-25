@@ -24,6 +24,7 @@ namespace FinalApproach.Story.Editor
         private const string PolyHavenModels = Root + "/External/PolyHaven/Models";
         private const string RealisticMotherPrefabPath = "Assets/civilian_girl/Prefabs/civilian_girl.prefab";
         private const string LegacyMotherModelPath = "Assets/FinalApproach/Models/SittingPerson01/source/sitting01.fbx";
+        private const string JavelinPrefabPath = "Assets/FinalApproach/Prefabs/Javelin.prefab";
         private const string RuntimePrefabPath = Root + "/Resources/StoryRuntime.prefab";
         private const string LegacyRuntimePrefabPath = Root + "/Prefabs/StoryRuntime.prefab";
         private const string ChoicePrefabPath = Root + "/Prefabs/UI/DialogueChoiceButton.prefab";
@@ -474,6 +475,11 @@ namespace FinalApproach.Story.Editor
                 new DialogueLine { speaker = "Mother", text = "Take your time. Rhythm first, then the line, then the release." },
                 new DialogueLine { speaker = "Athlete", text = "You remembered all of it." },
                 new DialogueLine { speaker = "Mother", text = "I remember everything that matters to you." });
+            DialogueData equipmentDialogue = CreateDialogue(
+                Root + "/Dialogue/Training_EquipmentCheck.asset",
+                "prep_equipment_checked",
+                new DialogueLine { speaker = "Athlete", text = "Grip cord secure. Shaft straight. Competition javelin ready." },
+                new DialogueLine { speaker = "Coach", text = "Good. Preparation removes doubt before the first step of the run-up." });
             DialogueData stadiumOpening = CreateDialogue(
                 Root + "/Dialogue/Training_StadiumOpening.asset",
                 "training_stadium_intro_complete",
@@ -498,10 +504,22 @@ namespace FinalApproach.Story.Editor
             ObjectiveData legalObjective = CreateObjective(
                 Root + "/Data/Objective_Training_Legal.asset", "training_legal", "Build a Legal Throw",
                 "Use your run-up, release before the line, and complete one legal throw.", "story_valid_throw", targetObjective);
-            ObjectiveData preparationObjective = CreateObjective(
-                Root + "/Data/Objective_Training_Prepare.asset", "training_prepare", "Prepare Together",
-                "Listen to the preparation dialogue, check your equipment, then enter the stadium. Speaking with your mother is optional.",
+            ObjectiveData enterStadiumObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Enter.asset", "training_enter_stadium", "Enter the Stadium",
+                "Follow the gold marker to the stadium entrance and press E.",
                 "chapter2_stadium_entered", legalObjective);
+            ObjectiveData speakToMotherObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Mother.asset", "training_speak_mother", "A Familiar Voice",
+                "Speak with Mom before going onto the field.",
+                "prep_mother_encouragement", enterStadiumObjective);
+            ObjectiveData equipmentObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Equipment.asset", "training_check_equipment", "Check Your Javelin",
+                "Approach the competition javelin marked in the room and press E to inspect it.",
+                "prep_equipment_checked", speakToMotherObjective);
+            ObjectiveData preparationObjective = CreateObjective(
+                Root + "/Data/Objective_Training_Prepare.asset", "training_prepare", "Before the Qualifier",
+                "Listen to the opening conversation. Your next task will appear here.",
+                "training_prep_intro_complete", equipmentObjective);
 
             Scene sourcePreparation = EditorSceneManager.OpenScene(
                 "Assets/FinalApproach/Scenes/AthletePreparation.unity", OpenSceneMode.Single);
@@ -527,11 +545,11 @@ namespace FinalApproach.Story.Editor
             SetString(prepEntry, "sceneEnteredFlag", "chapter2_preparation_entered");
             NarrativeTrigger stadiumDoorTrigger = stadiumEntrance.gameObject.AddComponent<NarrativeTrigger>();
             SetBool(stadiumDoorTrigger, "activateOnPlayerEnter", false);
-            SetStringArray(stadiumDoorTrigger, "requiredFlags", new[] { "training_prep_intro_complete" });
+            SetStringArray(stadiumDoorTrigger, "requiredFlags", new[] { "prep_mother_encouragement" });
             SetString(stadiumDoorTrigger, "flagToSet", "chapter2_stadium_entered");
             StorySceneTransition stadiumDoorTransition = stadiumEntrance.gameObject.AddComponent<StorySceneTransition>();
             SetString(stadiumDoorTransition, "destinationScene", "Story_TrainingStadium");
-            SetStringArray(stadiumDoorTransition, "requiredFlags", new[] { "training_prep_intro_complete" });
+            SetStringArray(stadiumDoorTransition, "requiredFlags", new[] { "prep_mother_encouragement" });
             StoryInteractable stadiumDoorInteraction = stadiumEntrance.gameObject.AddComponent<StoryInteractable>();
             Configure(stadiumDoorInteraction, new Dictionary<string, Object>
             {
@@ -543,18 +561,25 @@ namespace FinalApproach.Story.Editor
             UnityEventTools.AddPersistentListener(stadiumDoorInteraction.OnInteracted,
                 stadiumDoorTransition.TryLoadDestination);
 
+            Vector3 equipmentPosition = prepPlayer.transform.position +
+                prepPlayer.transform.right * 2.4f + prepPlayer.transform.forward * 2.2f + Vector3.up * 1.05f;
+            GameObject equipmentJavelin = CreateDisplayJavelin("CompetitionJavelin_Check", equipmentPosition,
+                Quaternion.Euler(90f, prepPlayer.transform.eulerAngles.y, 0f));
+            AddDialogueInteraction(equipmentJavelin, prepPlayer.transform, "[E] Inspect Competition Javelin",
+                equipmentDialogue, new[] { "training_prep_intro_complete" }, "prep_equipment_interaction_started");
+            AddWorldMarker(equipmentJavelin, "Inspect Competition Javelin",
+                new[] { "training_prep_intro_complete" }, "prep_equipment_checked", 1.4f, false);
+
             Vector3 preparationMotherPosition = prepPlayer.transform.position +
-                prepPlayer.transform.right * 4f + prepPlayer.transform.forward * 4f;
+                prepPlayer.transform.right * 3.2f + prepPlayer.transform.forward * 3f;
             GameObject motherObject = CreateMotherCharacter("Mother_TrainingSupport", preparationMotherPosition,
                 Quaternion.LookRotation(-prepPlayer.transform.forward, Vector3.up));
             AddDialogueInteraction(motherObject, prepPlayer.transform, "[E] Talk to Mother", prepMotherDialogue,
-                System.Array.Empty<string>(), "mother_training_talk_started");
-            AddWorldMarker(motherObject, "Talk to Mother", new[] { "training_prep_intro_complete" },
-                "prep_mother_encouragement", 2.2f, true);
-            AddWorldMarker(stadiumEntrance.gameObject, "Enter the Stadium", new[] { "training_prep_intro_complete" },
+                new[] { "prep_equipment_checked" }, "mother_training_talk_started");
+            AddWorldMarker(motherObject, "Talk to Mother", new[] { "prep_equipment_checked" },
+                "prep_mother_encouragement", 2.2f, false);
+            AddWorldMarker(stadiumEntrance.gameObject, "Enter the Stadium", new[] { "prep_mother_encouragement" },
                 "chapter2_stadium_entered", 3f, false);
-            CreateCube("TrainingDreamPoster", prepPlayer.transform.position + new Vector3(3f, 1.5f, 6f),
-                new Vector3(2.2f, 1.2f, 0.08f), GetOrCreateMaterial("Training_Poster", new Color(0.08f, 0.22f, 0.42f)));
 
             EditorSceneManager.SaveScene(preparation, TrainingPrepScenePath);
 
@@ -602,8 +627,6 @@ namespace FinalApproach.Story.Editor
             Transform stadiumPlayer = throwController.transform;
             GameObject spectatorMother = CreateMotherCharacter("Mother_StadiumSupport",
                 stadiumPlayer.position + new Vector3(5f, 0f, 7f), Quaternion.Euler(0f, 210f, 0f));
-            CreateCube("MotherReservedSeat", spectatorMother.transform.position + Vector3.down * 0.5f,
-                new Vector3(1.2f, 0.8f, 1.2f), GetOrCreateMaterial("Mother_Seat", new Color(0.15f, 0.24f, 0.55f)));
 
             EditorSceneManager.SaveScene(stadium, TrainingStadiumScenePath);
         }
@@ -612,6 +635,7 @@ namespace FinalApproach.Story.Editor
             string flag, DialogueData dialogue, float markerHeight)
         {
             NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            SetBool(trigger, "activateOnPlayerEnter", false);
             Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
             SetString(trigger, "flagToSet", flag);
 
@@ -640,6 +664,7 @@ namespace FinalApproach.Story.Editor
             DialogueData dialogue, string[] requiredFlags, string flagToSet)
         {
             NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
+            SetBool(trigger, "activateOnPlayerEnter", false);
             Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
             SetStringArray(trigger, "requiredFlags", requiredFlags);
             SetString(trigger, "flagToSet", flagToSet);
@@ -732,13 +757,55 @@ namespace FinalApproach.Story.Editor
         {
             if (AssetDatabase.LoadAssetAtPath<GameObject>(RealisticMotherPrefabPath) != null)
             {
-                return CreateFittedAsset(RealisticMotherPrefabPath, name, floorPosition,
-                    new Vector3(0.9f, 1.72f, 0.9f), rotation);
+                return CreateCharacterAtHeight(RealisticMotherPrefabPath, name, floorPosition, 1.67f, rotation);
             }
 
             GameObject fallback = InstantiateAsset(LegacyMotherModelPath, name);
             fallback.transform.SetPositionAndRotation(floorPosition + Vector3.up * 0.85f, rotation);
             return fallback;
+        }
+
+        private static GameObject CreateDisplayJavelin(string name, Vector3 position, Quaternion rotation)
+        {
+            GameObject javelin = InstantiateAsset(JavelinPrefabPath, name);
+            javelin.transform.SetPositionAndRotation(position, rotation);
+
+            Rigidbody rigidbody = javelin.GetComponent<Rigidbody>();
+            if (rigidbody != null)
+                Object.DestroyImmediate(rigidbody);
+            JavelinController controller = javelin.GetComponent<JavelinController>();
+            if (controller != null)
+                Object.DestroyImmediate(controller);
+            Collider collider = javelin.GetComponent<Collider>();
+            if (collider != null)
+                collider.enabled = false;
+
+            return javelin;
+        }
+
+        private static GameObject CreateCharacterAtHeight(string path, string name, Vector3 floorPosition,
+            float targetHeight, Quaternion rotation)
+        {
+            GameObject instance = InstantiateAsset(path, name);
+            instance.transform.SetPositionAndRotation(Vector3.zero, rotation);
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+                return instance;
+
+            Bounds bounds = renderers[0].bounds;
+            for (int index = 1; index < renderers.Length; index++)
+                bounds.Encapsulate(renderers[index].bounds);
+
+            float scale = targetHeight / Mathf.Max(bounds.size.y, 0.001f);
+            instance.transform.localScale *= scale;
+
+            bounds = renderers[0].bounds;
+            for (int index = 1; index < renderers.Length; index++)
+                bounds.Encapsulate(renderers[index].bounds);
+            instance.transform.position += new Vector3(floorPosition.x - bounds.center.x,
+                floorPosition.y - bounds.min.y, floorPosition.z - bounds.center.z);
+            return instance;
         }
 
         private static GameObject CreateFittedAsset(string path, string name, Vector3 floorPosition,

@@ -165,14 +165,17 @@ namespace FinalApproach.Story.Editor
                 Fail("The story stadium entrance interaction chain is incomplete.");
                 return;
             }
-            if (!HasMarker("Mother_TrainingSupport") || Object.FindAnyObjectByType<StadiumEntrance>()
+            if (!HasMarker("CompetitionJavelin_Check") || !HasMarker("Mother_TrainingSupport") ||
+                Object.FindAnyObjectByType<StadiumEntrance>()
                     .GetComponent<StoryWorldMarker>() == null)
             {
-                Fail("The preparation scene is missing the mother or stadium waypoint marker.");
+                Fail("The preparation scene is missing an equipment, mother, or stadium waypoint marker.");
                 return;
             }
 
             state.SetFlag("training_prep_intro_complete");
+            state.SetFlag("prep_equipment_checked");
+            state.SetFlag("prep_mother_encouragement");
             stage = 3;
             return;
             }
@@ -184,7 +187,7 @@ namespace FinalApproach.Story.Editor
             StorySceneTransition transition = entrance != null ? entrance.GetComponent<StorySceneTransition>() : null;
             if (trigger == null || transition == null || !trigger.TryTrigger())
             {
-                Fail("The story stadium entrance did not unlock after the preparation dialogue.");
+                Fail("The story stadium entrance did not unlock after equipment and mother preparation beats.");
                 return;
             }
 
