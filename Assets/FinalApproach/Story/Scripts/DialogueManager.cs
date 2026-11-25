@@ -67,7 +67,7 @@ namespace FinalApproach.Story
 
         private void Update()
         {
-            if (IsOpen && Input.GetKeyDown(advanceKey))
+            if (IsOpen && (Input.GetKeyDown(advanceKey) || Input.GetKeyDown(KeyCode.E)))
                 Advance();
         }
 
