@@ -1,8 +1,32 @@
 using UnityEngine;
 using TMPro;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterStoryTutorialSuppression()
+    {
+        SceneManager.sceneLoaded -= HideTutorialInStoryScene;
+        SceneManager.sceneLoaded += HideTutorialInStoryScene;
+        HideTutorialInStoryScene(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    private static void HideTutorialInStoryScene(Scene scene, LoadSceneMode mode)
+    {
+        if (!scene.IsValid() || !scene.name.StartsWith("Story_", System.StringComparison.OrdinalIgnoreCase))
+            return;
+
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "HowToPlayPanel")
+                    child.gameObject.SetActive(false);
+            }
+        }
+    }
+
     // ====================================
     // REFERENCES
     // ====================================
@@ -25,6 +49,8 @@ public class GameManager : MonoBehaviour
     
     [Header("How to Play")]
     [SerializeField] private GameObject howToPlayPanel;
+    [Tooltip("Keep enabled for the standalone Assignment 01 stadium. Story stadiums disable it.")]
+    [SerializeField] private bool tutorialEnabled = true;
 
     private bool tutorialOpen = false;
 
@@ -117,7 +143,10 @@ public class GameManager : MonoBehaviour
 
         resultText.text = "";
 
-        ShowTutorial();
+        if (ShouldShowTutorial())
+            ShowTutorial();
+        else
+            HideTutorialPanel();
 
     }
 
@@ -129,7 +158,7 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         // H opens or closes instructions during the run-up.
-        if (Input.GetKeyDown(KeyCode.H))
+        if (ShouldShowTutorial() && Input.GetKeyDown(KeyCode.H))
         {
             if (tutorialOpen)
             {
@@ -380,6 +409,12 @@ public class GameManager : MonoBehaviour
 
     public void ShowTutorial()
     {
+        if (!ShouldShowTutorial())
+        {
+            HideTutorialPanel();
+            return;
+        }
+
         // Don't interrupt a throw or a completed result.
         if (isAttemptComplete || throwController.HasThrown)
         {
@@ -405,6 +440,19 @@ public class GameManager : MonoBehaviour
         throwController.enabled = true;
 
         runController.ResumeRunning();
+    }
+
+    private bool ShouldShowTutorial()
+    {
+        return tutorialEnabled && !SceneManager.GetActiveScene().name.StartsWith(
+            "Story_", System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void HideTutorialPanel()
+    {
+        tutorialOpen = false;
+        if (howToPlayPanel != null)
+            howToPlayPanel.SetActive(false);
     }
 
     // ====================================

@@ -653,6 +653,7 @@ namespace FinalApproach.Story.Editor
             GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
             if (throwController == null || runController == null || gameManager == null)
                 throw new System.InvalidOperationException("The existing stadium gameplay controllers are incomplete.");
+            DisableCompetitionTutorial(gameManager);
             gameManager.enabled = false;
             runController.StopRunning();
             EditorUtility.SetDirty(runController);
@@ -861,6 +862,7 @@ namespace FinalApproach.Story.Editor
             if (throwController == null || runController == null || gameManager == null)
                 throw new System.InvalidOperationException("The final stadium gameplay controllers are incomplete.");
 
+            DisableCompetitionTutorial(gameManager);
             gameManager.enabled = false;
             runController.StopRunning();
             GameObject flow = new("FinalTournamentStoryFlow");
@@ -992,6 +994,14 @@ namespace FinalApproach.Story.Editor
             if (camera != null)
                 camera.Target.TrackingTarget = cameraRoot;
             return player;
+        }
+
+        private static void DisableCompetitionTutorial(GameManager gameManager)
+        {
+            SetBool(gameManager, "tutorialEnabled", false);
+            SerializedProperty panelProperty = new SerializedObject(gameManager).FindProperty("howToPlayPanel");
+            if (panelProperty?.objectReferenceValue is GameObject panel)
+                panel.SetActive(false);
         }
 
         private static GameObject CreatePlacedAsset(string path, string name, Vector3 position, Quaternion rotation)
