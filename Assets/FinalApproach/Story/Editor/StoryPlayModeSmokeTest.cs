@@ -157,17 +157,17 @@ namespace FinalApproach.Story.Editor
                 Fail("The legacy stadium entrance must remain disabled in the story scene.");
                 return;
             }
-            NarrativeTrigger trigger = entrance.GetComponent<NarrativeTrigger>();
-            StorySceneTransition transition = entrance.GetComponent<StorySceneTransition>();
-            StoryInteractable interactable = entrance.GetComponent<StoryInteractable>();
+            GameObject entranceInteraction = GameObject.Find("StadiumEntrance_StoryInteraction");
+            NarrativeTrigger trigger = entranceInteraction != null ? entranceInteraction.GetComponent<NarrativeTrigger>() : null;
+            StorySceneTransition transition = entranceInteraction != null ? entranceInteraction.GetComponent<StorySceneTransition>() : null;
+            StoryInteractable interactable = entranceInteraction != null ? entranceInteraction.GetComponent<StoryInteractable>() : null;
             if (trigger == null || transition == null || interactable == null)
             {
                 Fail("The story stadium entrance interaction chain is incomplete.");
                 return;
             }
             if (!HasMarker("CompetitionJavelin_Check") || !HasMarker("Mother_TrainingSupport") ||
-                Object.FindAnyObjectByType<StadiumEntrance>()
-                    .GetComponent<StoryWorldMarker>() == null)
+                entranceInteraction == null || entranceInteraction.GetComponent<StoryWorldMarker>() == null)
             {
                 Fail("The preparation scene is missing an equipment, mother, or stadium waypoint marker.");
                 return;
@@ -182,9 +182,9 @@ namespace FinalApproach.Story.Editor
 
             if (stage == 3 && SceneManager.GetActiveScene().name == "Story_TrainingPreparation")
             {
-            StadiumEntrance entrance = Object.FindAnyObjectByType<StadiumEntrance>();
-            NarrativeTrigger trigger = entrance != null ? entrance.GetComponent<NarrativeTrigger>() : null;
-            StorySceneTransition transition = entrance != null ? entrance.GetComponent<StorySceneTransition>() : null;
+            GameObject entranceInteraction = GameObject.Find("StadiumEntrance_StoryInteraction");
+            NarrativeTrigger trigger = entranceInteraction != null ? entranceInteraction.GetComponent<NarrativeTrigger>() : null;
+            StorySceneTransition transition = entranceInteraction != null ? entranceInteraction.GetComponent<StorySceneTransition>() : null;
             if (trigger == null || transition == null || !trigger.TryTrigger())
             {
                 Fail("The story stadium entrance did not unlock after equipment and mother preparation beats.");

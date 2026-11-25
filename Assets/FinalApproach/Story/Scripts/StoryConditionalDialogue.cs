@@ -17,6 +17,13 @@ namespace FinalApproach.Story
         private bool hasStarted;
         private Coroutine pendingRoutine;
 
+        public void ConfigureBeat(DialogueData dialogueData, string[] requirements, string blockWhenFlagSet)
+        {
+            dialogue = dialogueData;
+            requiredFlags = requirements ?? Array.Empty<string>();
+            blockingFlag = blockWhenFlagSet;
+        }
+
         private void Start()
         {
             if (StoryStateManager.Instance != null)

@@ -11,6 +11,13 @@ namespace FinalApproach.Story
         [SerializeField] private DialogueData openingDialogue;
         [SerializeField] private ObjectiveData startingObjective;
 
+        public void ConfigureEntry(string enteredFlag, DialogueData dialogue, ObjectiveData objective)
+        {
+            sceneEnteredFlag = enteredFlag;
+            openingDialogue = dialogue;
+            startingObjective = objective;
+        }
+
         private void Start()
         {
             StoryStateManager state = StoryStateManager.Instance;
