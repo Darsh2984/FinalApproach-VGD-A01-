@@ -147,12 +147,21 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        // Story feedback can appear after a completed throw. Let that dialogue
+        // consume E/Enter first, then accept the next press for the attempt reset.
+        if (FinalApproach.Story.DialogueManager.Instance?.IsOpen == true)
+        {
+            return;
+        }
+
         if (!isAttemptComplete)
         {
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Return))
+        bool advancePressed = Input.GetKeyDown(KeyCode.Return) ||
+            Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.E);
+        if (advancePressed)
         {
             if (isRoundComplete)
             {
@@ -190,6 +199,9 @@ public class GameManager : MonoBehaviour
     )
     {
         isAttemptComplete = true;
+        tutorialOpen = false;
+        if (howToPlayPanel != null)
+            howToPlayPanel.SetActive(false);
 
 
         if (!isValid)
@@ -248,7 +260,7 @@ public class GameManager : MonoBehaviour
                 personalBest.ToString("F2") +
                 " m\n\n" +
 
-                "PRESS ENTER FOR NEXT ATTEMPT";
+                "PRESS E OR ENTER FOR NEXT ATTEMPT";
         }
     }
 
@@ -273,7 +285,7 @@ public class GameManager : MonoBehaviour
             personalBest.ToString("F2") +
             " m\n\n" +
 
-            "PRESS ENTER FOR NEW ROUND";
+            "PRESS E OR ENTER FOR NEW ROUND";
     }
 
 
@@ -288,6 +300,8 @@ public class GameManager : MonoBehaviour
         ResetPlayerAndThrow();
 
         UpdateAttemptUI();
+
+        ShowTutorial();
     }
 
 
@@ -311,6 +325,8 @@ public class GameManager : MonoBehaviour
         ResetPlayerAndThrow();
 
         UpdateAttemptUI();
+
+        ShowTutorial();
     }
 
 
