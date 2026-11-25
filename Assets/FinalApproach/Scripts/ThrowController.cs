@@ -1,5 +1,6 @@
 using UnityEngine;
 using System;
+using System.Collections;
 
 public class ThrowController : MonoBehaviour
 {
@@ -39,6 +40,9 @@ public class ThrowController : MonoBehaviour
 
     [SerializeField]
     private float runContribution = 0.9f;
+
+    [SerializeField, Min(1f)]
+    private float maximumFlightDuration = 8f;
 
 
     // ====================================
@@ -81,6 +85,10 @@ public class ThrowController : MonoBehaviour
     private JavelinController activeJavelin;
 
     private string releaseQualityLabel;
+
+    private Coroutine flightTimeoutRoutine;
+
+    private bool resultReported;
 
 
     // ====================================
@@ -200,6 +208,7 @@ public class ThrowController : MonoBehaviour
     private void ThrowJavelin()
     {
         hasThrown = true;
+        resultReported = false;
 
         if (preparationTimer != null)
             preparationTimer.StopTimer();
@@ -219,11 +228,7 @@ public class ThrowController : MonoBehaviour
         {
             Debug.Log("FOUL!");
 
-            OnThrowCompleted?.Invoke(
-                false,
-                0f,
-                "FOUL"
-            );
+            ReportThrowResult(false, 0f, "FOUL", false);
 
             return;
         }
@@ -315,6 +320,8 @@ public class ThrowController : MonoBehaviour
             landingFieldCollider
         );
 
+        flightTimeoutRoutine = StartCoroutine(WaitForJavelinResolution());
+
 
         Debug.Log(
             "Release Quality: " +
@@ -331,25 +338,41 @@ public class ThrowController : MonoBehaviour
     float distance
 )
     {
-        if (activeJavelin != null)
+        ReportThrowResult(true, distance, releaseQualityLabel, true);
+    }
+
+    private IEnumerator WaitForJavelinResolution()
+    {
+        yield return new WaitForSeconds(maximumFlightDuration);
+        flightTimeoutRoutine = null;
+
+        if (resultReported)
+            yield break;
+
+        Debug.LogWarning("Javelin did not land in the valid sector before the flight timeout.");
+        ReportThrowResult(false, 0f, "NO MARK", true);
+    }
+
+    private void ReportThrowResult(bool isValid, float distance, string quality, bool returnCamera)
+    {
+        if (resultReported)
+            return;
+
+        resultReported = true;
+
+        if (flightTimeoutRoutine != null)
         {
-            activeJavelin.OnJavelinLanded -=
-                HandleJavelinLanding;
+            StopCoroutine(flightTimeoutRoutine);
+            flightTimeoutRoutine = null;
         }
 
+        if (activeJavelin != null)
+            activeJavelin.OnJavelinLanded -= HandleJavelinLanding;
 
-        // Tell the camera the throw has landed.
+        if (returnCamera)
+            OnJavelinLanded?.Invoke();
 
-        OnJavelinLanded?.Invoke();
-
-
-        // Tell GameManager to record the score.
-
-        OnThrowCompleted?.Invoke(
-            true,
-            distance,
-            releaseQualityLabel
-        );
+        OnThrowCompleted?.Invoke(isValid, distance, quality);
     }
 
 
@@ -419,6 +442,12 @@ public class ThrowController : MonoBehaviour
 
     public void ResetThrow()
     {
+        if (flightTimeoutRoutine != null)
+        {
+            StopCoroutine(flightTimeoutRoutine);
+            flightTimeoutRoutine = null;
+        }
+
         if (activeJavelin != null)
         {
             activeJavelin.OnJavelinLanded -=
@@ -436,6 +465,8 @@ public class ThrowController : MonoBehaviour
         throwAngle = 35f;
 
         releaseQualityLabel = "";
+
+        resultReported = false;
 
         if (preparationTimer != null)
             preparationTimer.ResetTimer();

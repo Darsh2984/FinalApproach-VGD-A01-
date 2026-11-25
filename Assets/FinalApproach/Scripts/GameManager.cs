@@ -196,9 +196,10 @@ public class GameManager : MonoBehaviour
         {
             lastDistance = 0f;
 
-            resultText.text =
-                "FOUL!\n\n" +
-                "The athlete crossed the line.\n\n";
+            bool crossedLine = string.Equals(releaseQuality, "FOUL", System.StringComparison.OrdinalIgnoreCase);
+            resultText.text = crossedLine
+                ? "FOUL!\n\nThe athlete crossed the line.\n\n"
+                : "NO MARK\n\nThe javelin did not land inside the valid sector.\n\n";
         }
         else
         {
