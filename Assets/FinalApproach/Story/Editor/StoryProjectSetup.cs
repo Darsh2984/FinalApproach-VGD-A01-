@@ -665,9 +665,8 @@ namespace FinalApproach.Story.Editor
             string flag, DialogueData dialogue, float markerHeight)
         {
             NarrativeTrigger trigger = target.AddComponent<NarrativeTrigger>();
-            SetBool(trigger, "activateOnPlayerEnter", false);
-            Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
-            SetString(trigger, "flagToSet", flag);
+            trigger.ConfigureInteraction(dialogue, System.Array.Empty<string>(), flag);
+            EditorUtility.SetDirty(trigger);
 
             StoryInteractable interactable = target.AddComponent<StoryInteractable>();
             Configure(interactable, new Dictionary<string, Object>
@@ -697,10 +696,8 @@ namespace FinalApproach.Story.Editor
             interactionHost.transform.position = target.transform.position;
 
             NarrativeTrigger trigger = interactionHost.AddComponent<NarrativeTrigger>();
-            SetBool(trigger, "activateOnPlayerEnter", false);
-            Configure(trigger, new Dictionary<string, Object> { ["dialogue"] = dialogue });
-            SetStringArray(trigger, "requiredFlags", requiredFlags);
-            SetString(trigger, "flagToSet", flagToSet);
+            trigger.ConfigureInteraction(dialogue, requiredFlags, flagToSet);
+            EditorUtility.SetDirty(trigger);
 
             StoryInteractable interactable = interactionHost.AddComponent<StoryInteractable>();
             Configure(interactable, new Dictionary<string, Object>

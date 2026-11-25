@@ -28,6 +28,18 @@ namespace FinalApproach.Story
 
         private bool hasTriggered;
 
+        /// <summary>
+        /// Configures an explicit E-key interaction without relying on editor reflection.
+        /// Direct assignment is important for DialogueData references on generated scene objects.
+        /// </summary>
+        public void ConfigureInteraction(DialogueData dialogueData, string[] requirements, string resultFlag)
+        {
+            activateOnPlayerEnter = false;
+            dialogue = dialogueData;
+            requiredFlags = requirements ?? Array.Empty<string>();
+            flagToSet = resultFlag;
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (activateOnPlayerEnter && other.CompareTag(playerTag))
