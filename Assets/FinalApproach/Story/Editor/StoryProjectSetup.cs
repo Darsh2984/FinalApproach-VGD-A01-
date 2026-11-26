@@ -654,13 +654,14 @@ namespace FinalApproach.Story.Editor
             if (throwController == null || runController == null || gameManager == null)
                 throw new System.InvalidOperationException("The existing stadium gameplay controllers are incomplete.");
             DisableCompetitionTutorial(gameManager);
+            DisableCompetitionTimer(throwController);
             gameManager.enabled = false;
             runController.StopRunning();
             EditorUtility.SetDirty(runController);
 
             GameObject stadiumFlow = new("TrainingStadiumStoryFlow");
             StorySceneEntry stadiumEntry = stadiumFlow.AddComponent<StorySceneEntry>();
-            stadiumEntry.ConfigureEntry("chapter2_stadium_entered", stadiumOpening, legalObjective);
+            stadiumEntry.ConfigureEntry("training_stadium_scene_entered", stadiumOpening, legalObjective);
             EditorUtility.SetDirty(stadiumEntry);
 
             CompetitionStoryAdapter adapter = stadiumFlow.AddComponent<CompetitionStoryAdapter>();
@@ -671,7 +672,7 @@ namespace FinalApproach.Story.Editor
             SetObjectArray(stadiumInputGate, "gameplayBehaviours", new Object[] { runController, throwController });
             EnableBehaviourOnFlag gameManagerGate = stadiumFlow.AddComponent<EnableBehaviourOnFlag>();
             Configure(gameManagerGate, new Dictionary<string, Object> { ["target"] = gameManager });
-            SetString(gameManagerGate, "requiredFlag", "training_stadium_intro_complete");
+            SetString(gameManagerGate, "requiredFlag", "training_run_started");
 
             StoryConditionalDialogue firstThrowBeat = stadiumFlow.AddComponent<StoryConditionalDialogue>();
             firstThrowBeat.ConfigureBeat(firstThrow, new[] { "story_valid_throw" }, "training_feedback_seen");
@@ -863,6 +864,7 @@ namespace FinalApproach.Story.Editor
                 throw new System.InvalidOperationException("The final stadium gameplay controllers are incomplete.");
 
             DisableCompetitionTutorial(gameManager);
+            DisableCompetitionTimer(throwController);
             gameManager.enabled = false;
             runController.StopRunning();
             GameObject flow = new("FinalTournamentStoryFlow");
@@ -879,7 +881,7 @@ namespace FinalApproach.Story.Editor
             SetObjectArray(inputGate, "gameplayBehaviours", new Object[] { runController, throwController });
             EnableBehaviourOnFlag managerGate = flow.AddComponent<EnableBehaviourOnFlag>();
             Configure(managerGate, new Dictionary<string, Object> { ["target"] = gameManager });
-            SetString(managerGate, "requiredFlag", "final_intro_complete");
+            SetString(managerGate, "requiredFlag", "final_run_started");
             StoryConditionalDialogue winBeat = flow.AddComponent<StoryConditionalDialogue>();
             winBeat.ConfigureBeat(victory, new[] { "final_winning_throw" }, "final_won");
             EditorUtility.SetDirty(winBeat);
@@ -1002,6 +1004,26 @@ namespace FinalApproach.Story.Editor
             SerializedProperty panelProperty = new SerializedObject(gameManager).FindProperty("howToPlayPanel");
             if (panelProperty?.objectReferenceValue is GameObject panel)
                 panel.SetActive(false);
+        }
+
+        private static void DisableCompetitionTimer(ThrowController throwController)
+        {
+            SerializedObject throwObject = new(throwController);
+            SerializedProperty timerProperty = throwObject.FindProperty("preparationTimer");
+            PreparationTimer timer = timerProperty?.objectReferenceValue as PreparationTimer;
+            if (timerProperty != null)
+            {
+                timerProperty.objectReferenceValue = null;
+                throwObject.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (timer == null)
+                return;
+
+            timer.StopTimer();
+            timer.enabled = false;
+            if (timer.timerText != null)
+                timer.timerText.gameObject.SetActive(false);
         }
 
         private static GameObject CreatePlacedAsset(string path, string name, Vector3 position, Quaternion rotation)

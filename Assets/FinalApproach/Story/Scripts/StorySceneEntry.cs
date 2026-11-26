@@ -25,14 +25,17 @@ namespace FinalApproach.Story
                 return;
 
             bool alreadyEntered = !string.IsNullOrWhiteSpace(sceneEnteredFlag) && state.HasFlag(sceneEnteredFlag);
-            if (alreadyEntered)
+            bool openingComplete = openingDialogue == null ||
+                string.IsNullOrWhiteSpace(openingDialogue.flagToSetWhenFinished) ||
+                state.HasFlag(openingDialogue.flagToSetWhenFinished);
+            if (alreadyEntered && openingComplete)
                 return;
 
             if (!string.IsNullOrWhiteSpace(sceneEnteredFlag))
                 state.SetFlag(sceneEnteredFlag);
             if (startingObjective != null)
                 ObjectiveManager.Instance?.SetObjective(startingObjective);
-            if (openingDialogue != null)
+            if (openingDialogue != null && !openingComplete)
                 DialogueManager.Instance?.StartDialogue(openingDialogue);
         }
     }

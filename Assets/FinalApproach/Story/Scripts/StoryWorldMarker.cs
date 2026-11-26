@@ -23,6 +23,16 @@ namespace FinalApproach.Story
         private Camera mainCamera;
         private float baseHeight;
 
+        public void ConfigureMarker(string markerLabel, string[] requirements, string completedFlag,
+            float height, bool isOptional = false)
+        {
+            label = markerLabel;
+            requiredFlags = requirements ?? Array.Empty<string>();
+            completionFlag = completedFlag;
+            markerHeight = height;
+            optional = isOptional;
+        }
+
         private void Start()
         {
             GameObject playerObject = GameObject.FindGameObjectWithTag("Player");

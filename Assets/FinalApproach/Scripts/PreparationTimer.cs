@@ -2,6 +2,7 @@
 using UnityEngine;
 using TMPro;
 using System;
+using UnityEngine.SceneManagement;
 
 public class PreparationTimer : MonoBehaviour
 {
@@ -15,12 +16,23 @@ public class PreparationTimer : MonoBehaviour
 
     private float timeRemaining;
     private bool isRunning;
+    private bool unlimitedForStory;
 
-    public bool HasTimeRemaining => timeRemaining > 0f;
+    public bool HasTimeRemaining => unlimitedForStory || timeRemaining > 0f;
+
+    void Awake()
+    {
+        unlimitedForStory = SceneManager.GetActiveScene().name.StartsWith(
+            "Story_", StringComparison.OrdinalIgnoreCase);
+
+        if (unlimitedForStory && timerText != null)
+            timerText.gameObject.SetActive(false);
+    }
 
     void Start()
     {
-        ResetTimer();
+        if (!unlimitedForStory)
+            ResetTimer();
     }
 
     void Update()
@@ -45,6 +57,14 @@ public class PreparationTimer : MonoBehaviour
 
     public void ResetTimer()
     {
+        if (unlimitedForStory)
+        {
+            isRunning = false;
+            if (timerText != null)
+                timerText.gameObject.SetActive(false);
+            return;
+        }
+
         timeRemaining = preparationTime;
         isRunning = true;
         UpdateDisplay();

@@ -21,6 +21,17 @@ namespace FinalApproach.Story
 
         public UnityEvent OnInteracted => onInteracted;
 
+        public void ConfigureInteraction(Transform playerTransform, Transform targetTransform,
+            NarrativeTrigger trigger, string promptText, float distance, bool disableAfterUse = true)
+        {
+            player = playerTransform;
+            interactionTarget = targetTransform;
+            narrativeTrigger = trigger;
+            prompt = promptText;
+            interactionDistance = Mathf.Max(0.1f, distance);
+            disableAfterSuccessfulUse = disableAfterUse;
+        }
+
         private void Start()
         {
             if (player == null)
