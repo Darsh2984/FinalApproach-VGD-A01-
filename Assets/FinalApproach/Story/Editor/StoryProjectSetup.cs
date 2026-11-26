@@ -845,7 +845,7 @@ namespace FinalApproach.Story.Editor
 
             ObjectiveData podiumObjective = CreateObjective(
                 Root + "/Data/Objective_Final_Podium.asset", "final_podium", "The Medal",
-                "Follow the gold marker to complete the ceremony.", "epilogue_started", null);
+                "The medal ceremony begins after the winning announcement.", "epilogue_started", null);
             ObjectiveData winningObjective = CreateObjective(
                 Root + "/Data/Objective_Final_Win.asset", "final_win", "Throw for Her",
                 "Land a legal throw of at least 10 metres.", "final_winning_throw", podiumObjective);

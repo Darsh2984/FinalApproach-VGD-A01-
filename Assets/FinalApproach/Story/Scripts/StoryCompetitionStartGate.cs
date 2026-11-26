@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,7 +15,9 @@ namespace FinalApproach.Story
         private ThrowController throwController;
         private GameManager gameManager;
         private string startFlag;
+        private StorySceneTransition finalTransition;
         private bool started;
+        private bool finalAdvanceStarted;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
@@ -50,6 +53,11 @@ namespace FinalApproach.Story
             gate.throwController = throwController;
             gate.gameManager = gameManager;
             gate.startFlag = startFlag;
+            if (isFinal)
+            {
+                GameObject podium = GameObject.Find("FinalPodium_StoryInteraction");
+                gate.finalTransition = podium != null ? podium.GetComponent<StorySceneTransition>() : null;
+            }
 
             NarrativeTrigger trigger = host.AddComponent<NarrativeTrigger>();
             trigger.ConfigureInteraction(null, new[] { introFlag }, startFlag);
@@ -67,6 +75,7 @@ namespace FinalApproach.Story
             if (StoryStateManager.Instance != null)
                 StoryStateManager.Instance.OnFlagSet += HandleFlagSet;
             ApplyCurrentState();
+            TryBeginFinalAdvance();
         }
 
         private void Update()
@@ -85,6 +94,8 @@ namespace FinalApproach.Story
         {
             if (flag == startFlag)
                 BeginCompetition();
+            if (flag == "final_won")
+                TryBeginFinalAdvance();
         }
 
         private void ApplyCurrentState()
@@ -123,6 +134,26 @@ namespace FinalApproach.Story
                 throwController.enabled = true;
             if (gameManager != null)
                 gameManager.enabled = true;
+        }
+
+        private void TryBeginFinalAdvance()
+        {
+            if (finalAdvanceStarted || finalTransition == null ||
+                StoryStateManager.Instance?.HasFlag("final_won") != true)
+                return;
+
+            finalAdvanceStarted = true;
+            StartCoroutine(AdvanceAfterVictoryDialogue());
+        }
+
+        private IEnumerator AdvanceAfterVictoryDialogue()
+        {
+            while (DialogueManager.Instance != null && DialogueManager.Instance.IsOpen)
+                yield return null;
+
+            // Leave a short beat after the winning announcement before the epilogue fade.
+            yield return new WaitForSecondsRealtime(1f);
+            finalTransition.TryLoadDestination();
         }
     }
 }
