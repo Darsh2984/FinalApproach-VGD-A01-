@@ -78,3 +78,31 @@ crashlytics-build.properties
 /Submission/gdd_assets/
 /Submission/rendered*/
 /Submission/build_gdd.py
+
+# Unused Asset Store demos and editable source files. The game keeps only the
+# hospital/mother prefabs and dependencies used by the Assignment 03 scenes.
+/Assets/civilian_girl/Scenes.meta
+/Assets/civilian_girl/Scenes/
+/Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1.meta
+/Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1/
+/Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1.unity*
+/Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1Settings.lighting*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Ceiling_01.obj*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Column_01.FBX*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Door_01.obj*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Floor_02.obj*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Module_DoorRoom_02.obj*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Door_01_G.mat*
+/Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Lamp_Off.mat*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Ceiling_01.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Column_01.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Door_01_.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Door_01_Base.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Floor_02.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Module_DoorRoom_02.prefab*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_M.psd*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_N.psd*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_G.png*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_G_N.png*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile03.tga*
+/Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile03_N.tga*

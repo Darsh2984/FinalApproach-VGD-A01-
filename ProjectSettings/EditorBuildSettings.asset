@@ -17,6 +17,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/FinalApproach/Story/Scenes/Story_TrainingStadium.unity
     guid: ab04dd235054cc64aa83f8cc8a12db46
+  - enabled: 1
+    path: Assets/FinalApproach/Story/Scenes/Story_HospitalDecision.unity
+    guid: 32465a29a96c2f04f813dfa631a9c3d9
+  - enabled: 1
+    path: Assets/FinalApproach/Story/Scenes/Story_FinalTournament.unity
+    guid: eda5ba479d6df534ba7c4e20e40082ed
+  - enabled: 1
+    path: Assets/FinalApproach/Story/Scenes/Story_Epilogue.unity
+    guid: 16a9b2b6485990a40a82ec60072ec1e2
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

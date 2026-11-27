@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Objective_Training_Prepare
   m_EditorClassIdentifier: Assembly-CSharp::FinalApproach.Story.ObjectiveData
   objectiveId: training_prepare
-  title: Prepare Together
-  description: Listen to the preparation dialogue, check your equipment, then enter the stadium. Speaking with your mother is optional.
-  completionFlag: chapter2_stadium_entered
-  nextObjective: {fileID: 11400000, guid: 56eab928696e36c4db765cfb92301af4, type: 2}
+  title: Before the Qualifier
+  description: Listen to the opening conversation. Your next task will appear here.
+  completionFlag: training_prep_intro_complete
+  nextObjective: {fileID: 11400000, guid: 216e38a8b08c9934185c608bc7761228, type: 2}

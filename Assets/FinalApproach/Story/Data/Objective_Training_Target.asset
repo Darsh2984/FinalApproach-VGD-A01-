@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FinalApproach.Story.ObjectiveData
   objectiveId: training_target
   title: Reach the Training Mark
-  description: Land a legal throw of at least 35 metres.
+  description: Land a legal throw of at least 8 metres.
   completionFlag: story_target_reached
   nextObjective: {fileID: 11400000, guid: a163ea32f6927ba44a373f671e39aea3, type: 2}
